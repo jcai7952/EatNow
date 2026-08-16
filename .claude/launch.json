@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "eatnow-admin",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "cwd": "eatnow-admin",
+      "port": 5310
+    },
+    {
+      "name": "eatnow-uniapp-h5",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:h5"],
+      "cwd": "eatnow-uniapp",
+      "port": 5320
+    }
+  ]
+}

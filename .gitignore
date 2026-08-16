@@ -1,0 +1,28 @@
+# ---- Java / Maven ----
+eatnow-server/target/
+eatnow-server/logs/
+eatnow-server/data/
+*.class
+*.log
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# ---- Node ----
+node_modules/
+dist/
+.vite/
+*.local
+unpackage/
+
+# ---- IDE ----
+.idea/
+*.iml
+.vscode/
+.hbuilderx/
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+
+# ---- dev server logs ----
+dev.log

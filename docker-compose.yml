@@ -1,0 +1,27 @@
+# EatNow 基础设施：MySQL 8
+# 宿主机 3306(本机 MySQL57) / 3307(OA) / 3308(eva-erp) 已被占用，EatNow 库映射到 3309
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: eatnow-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: eatnow
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    ports:
+      - "3309:3306"
+    volumes:
+      - eatnow-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot123456"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  eatnow-mysql-data:

@@ -1,0 +1,32 @@
+{
+  "pages": [
+    { "path": "pages/index/index", "style": { "navigationBarTitleText": "EatNow", "enablePullDownRefresh": true } },
+    { "path": "pages/menu/menu", "style": { "navigationBarTitleText": "点餐" } },
+    { "path": "pages/order/checkout", "style": { "navigationBarTitleText": "确认订单" } },
+    { "path": "pages/order/list", "style": { "navigationBarTitleText": "我的订单", "enablePullDownRefresh": true } },
+    { "path": "pages/order/detail", "style": { "navigationBarTitleText": "订单详情" } },
+    { "path": "pages/mine/mine", "style": { "navigationBarTitleText": "我的" } },
+    { "path": "pages/mine/login", "style": { "navigationBarTitleText": "登录" } },
+    { "path": "pages/mine/profile", "style": { "navigationBarTitleText": "个人信息" } },
+    { "path": "pages/mine/address", "style": { "navigationBarTitleText": "收货地址" } },
+    { "path": "pages/mine/address-edit", "style": { "navigationBarTitleText": "编辑地址" } }
+  ],
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#ff6b35",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页", "iconPath": "static/tabbar/home.png", "selectedIconPath": "static/tabbar/home-active.png" },
+      { "pagePath": "pages/menu/menu", "text": "点餐", "iconPath": "static/tabbar/menu.png", "selectedIconPath": "static/tabbar/menu-active.png" },
+      { "pagePath": "pages/order/list", "text": "订单", "iconPath": "static/tabbar/order.png", "selectedIconPath": "static/tabbar/order-active.png" },
+      { "pagePath": "pages/mine/mine", "text": "我的", "iconPath": "static/tabbar/mine.png", "selectedIconPath": "static/tabbar/mine-active.png" }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "EatNow",
+    "navigationBarBackgroundColor": "#ff6b35",
+    "backgroundColor": "#f5f6f8"
+  }
+}

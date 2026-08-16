@@ -1,0 +1,84 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: eatnow-server
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 端口 3309：docker-compose 里的 MySQL 8（宿主机 3306/3307/3308 已被其他项目占用）
+    url: jdbc:mysql://localhost:3309/eatnow?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: root
+    password: root123456
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    out-of-order: false
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+  mvc:
+    format:
+      date: yyyy-MM-dd
+      date-time: yyyy-MM-dd HH:mm:ss
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+
+# Sa-Token 配置
+sa-token:
+  token-name: Authorization
+  timeout: 604800          # 7 天
+  active-timeout: -1
+  is-concurrent: true
+  is-share: false
+  token-style: uuid
+  is-log: false
+  is-read-cookie: false
+  is-print: false
+
+# Knife4j / SpringDoc
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+# 业务配置
+app:
+  # 上传文件存储目录（相对 eatnow-server 运行目录），通过 /upload/** 访问
+  upload-dir: ./data/upload
+  wx:
+    # true：不调微信接口，openid = "mock_" + code；接入真实小程序时改为 false 并填写 appid/secret
+    mock: true
+    appid: ""
+    secret: ""
+  # true：不发真实短信，万能验证码 123456
+  sms-mock: true
+  order:
+    # 未支付订单超时自动取消（分钟）
+    pay-timeout-minutes: 15
+
+logging:
+  level:
+    com.eatnow: info
+  file:
+    name: ./logs/eatnow-server.log
