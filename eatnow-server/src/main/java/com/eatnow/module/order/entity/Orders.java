@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 @TableName("orders")
 public class Orders extends BaseEntity {
 
+    private Long shopId;
     private String orderNo;
     private Long userId;
     /** 1堂食 2外卖 3自取 */
@@ -33,13 +34,33 @@ public class Orders extends BaseEntity {
     private String phone;
     private String address;
     private LocalDateTime expectedTime;
+    /** 商品金额 */
     private BigDecimal amount;
     private BigDecimal packingFee;
     private BigDecimal deliveryFee;
+    /** 使用的用户券 */
+    private Long userCouponId;
+    /** 优惠券抵扣 */
+    private BigDecimal couponAmount;
+    /** 使用积分 */
+    private Integer pointsUsed;
+    /** 积分抵扣金额 */
+    private BigDecimal pointsAmount;
+    /** 实付 = amount + packingFee + deliveryFee - couponAmount - pointsAmount（不低于 0） */
     private BigDecimal totalAmount;
     private String remark;
     private Integer tablewareNumber;
     private String cancelReason;
+    /** 是否已评价 */
+    private Integer reviewed;
+    /** 骑手（外卖单） */
+    private Long riderId;
+    private String riderName;
+    /** 0待派单 1待取餐 2配送中 3已送达 */
+    private Integer deliveryStatus;
+    private LocalDateTime assignTime;
+    private LocalDateTime pickupTime;
+    private LocalDateTime deliverTime;
     private LocalDateTime payTime;
     private LocalDateTime acceptTime;
     private LocalDateTime readyTime;

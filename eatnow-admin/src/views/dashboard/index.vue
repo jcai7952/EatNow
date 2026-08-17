@@ -1,7 +1,10 @@
 <template>
   <div class="page-container dashboard">
     <div class="head">
-      <h2 class="page-title" style="margin: 0">工作台</h2>
+      <h2 class="page-title" style="margin: 0">
+        工作台
+        <span v-if="shopName" class="shop-name">· {{ shopName }}</span>
+      </h2>
       <div class="spacer" />
       <span class="update-time" v-if="updatedAt">更新于 {{ updatedAt }}</span>
       <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
@@ -73,8 +76,15 @@ import { Refresh, Document, Bowl, Money, Tickets, CircleCheck, User, PriceTag, D
 import { reportApi, type DashboardData } from '@/api/report'
 import { money, ORDER_TYPE_MAP, ORDER_STATUS_MAP } from '@/utils/format'
 import { useEcharts, CHART_COLORS } from '@/composables/useEcharts'
+import { useShopStore } from '@/stores/shop'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
+const shopStore = useShopStore()
+const userStore = useUserStore()
+
+/** 当前门店名称：切换器选中门店 → 登录人所属门店 */
+const shopName = computed(() => shopStore.currentShopName || userStore.shopName)
 
 const loading = ref(false)
 const data = ref<DashboardData | null>(null)
@@ -220,6 +230,13 @@ onMounted(load)
     .update-time {
       font-size: 12px;
       color: #909399;
+    }
+
+    .shop-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--brand);
+      margin-left: 4px;
     }
   }
 

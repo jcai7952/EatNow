@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
-/** 统计报表 SQL（营业额口径：pay_status = 1 已支付且未退款） */
+/** 统计报表 SQL（营业额口径：pay_status = 1 已支付且未退款；全部按门店 shop_id 过滤） */
 @Mapper
 public interface ReportMapper {
 
@@ -20,10 +20,11 @@ public interface ReportMapper {
                    IFNULL(SUM(pay_status = 1), 0)                                       AS paidCount,
                    IFNULL(SUM(status = 6), 0)                                           AS cancelledCount
             FROM orders
-            WHERE create_time >= #{begin} AND create_time < #{end}
+            WHERE shop_id = #{shopId} AND create_time >= #{begin} AND create_time < #{end}
             """)
-    Map<String, Object> overview(@Param("begin") LocalDateTime begin, @Param("end") LocalDateTime end);
+    Map<String, Object> overview(@Param("shopId") Long shopId, @Param("begin") LocalDateTime begin, @Param("end") LocalDateTime end);
 
+    /** 新增顾客数（顾客为全平台共享，不分门店） */
     @Select("SELECT COUNT(*) FROM app_user WHERE create_time >= #{begin} AND create_time < #{end}")
     long newUsers(@Param("begin") LocalDateTime begin, @Param("end") LocalDateTime end);
 
@@ -33,35 +34,35 @@ public interface ReportMapper {
                    IFNULL(SUM(total_amount), 0)      AS turnover,
                    COUNT(*)                          AS orderCount
             FROM orders
-            WHERE pay_status = 1 AND pay_time >= #{begin} AND pay_time < #{end}
+            WHERE shop_id = #{shopId} AND pay_status = 1 AND pay_time >= #{begin} AND pay_time < #{end}
             GROUP BY DATE_FORMAT(pay_time, '%Y-%m-%d')
             ORDER BY day
             """)
-    List<Map<String, Object>> turnoverByDay(@Param("begin") LocalDateTime begin, @Param("end") LocalDateTime end);
+    List<Map<String, Object>> turnoverByDay(@Param("shopId") Long shopId, @Param("begin") LocalDateTime begin, @Param("end") LocalDateTime end);
 
     /** 订单类型分布 */
     @Select("""
             SELECT order_type AS orderType, COUNT(*) AS orderCount, IFNULL(SUM(total_amount), 0) AS turnover
             FROM orders
-            WHERE pay_status = 1 AND pay_time >= #{begin} AND pay_time < #{end}
+            WHERE shop_id = #{shopId} AND pay_status = 1 AND pay_time >= #{begin} AND pay_time < #{end}
             GROUP BY order_type
             ORDER BY order_type
             """)
-    List<Map<String, Object>> orderTypeStats(@Param("begin") LocalDateTime begin, @Param("end") LocalDateTime end);
+    List<Map<String, Object>> orderTypeStats(@Param("shopId") Long shopId, @Param("begin") LocalDateTime begin, @Param("end") LocalDateTime end);
 
     /** 菜品/套餐销量 TOP */
     @Select("""
             SELECT d.name AS name, SUM(d.number) AS number, IFNULL(SUM(d.total_price), 0) AS amount
             FROM order_detail d
             JOIN orders o ON o.id = d.order_id
-            WHERE o.pay_status = 1 AND o.pay_time >= #{begin} AND o.pay_time < #{end}
+            WHERE o.shop_id = #{shopId} AND o.pay_status = 1 AND o.pay_time >= #{begin} AND o.pay_time < #{end}
             GROUP BY d.name
             ORDER BY number DESC, amount DESC
             LIMIT #{limit}
             """)
-    List<Map<String, Object>> topDishes(@Param("begin") LocalDateTime begin, @Param("end") LocalDateTime end, @Param("limit") int limit);
+    List<Map<String, Object>> topDishes(@Param("shopId") Long shopId, @Param("begin") LocalDateTime begin, @Param("end") LocalDateTime end, @Param("limit") int limit);
 
     /** 各状态订单数量（全量） */
-    @Select("SELECT status, COUNT(*) AS cnt FROM orders GROUP BY status")
-    List<Map<String, Object>> statusCounts();
+    @Select("SELECT status, COUNT(*) AS cnt FROM orders WHERE shop_id = #{shopId} GROUP BY status")
+    List<Map<String, Object>> statusCounts(@Param("shopId") Long shopId);
 }

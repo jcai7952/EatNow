@@ -5,6 +5,7 @@ import com.eatnow.common.Result;
 import com.eatnow.module.auth.dto.LoginVO;
 import com.eatnow.module.auth.service.AuthService;
 import com.eatnow.module.employee.entity.AdminUser;
+import com.eatnow.module.rider.entity.Rider;
 import com.eatnow.module.user.entity.AppUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -60,6 +61,12 @@ public class AuthController {
     @PostMapping("/wx-login")
     public Result<LoginVO<AppUser>> wxLogin(@Validated @RequestBody WxLoginReq req) {
         return Result.ok(authService.wxLogin(req.code(), req.nickname(), req.avatar()));
+    }
+
+    @Operation(summary = "骑手手机号验证码登录（骑手须已录入且启用）→ {token, userInfo: rider}")
+    @PostMapping("/rider-login")
+    public Result<LoginVO<Rider>> riderLogin(@Validated @RequestBody PhoneLoginReq req) {
+        return Result.ok(authService.riderLogin(req.phone(), req.code()));
     }
 
     @Operation(summary = "退出登录（管理端 / 顾客端通用）")

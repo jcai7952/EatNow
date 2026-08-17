@@ -11,7 +11,7 @@
         <view class="status-main">
           <text class="status-icon">{{ statusIcon }}</text>
           <view class="status-texts">
-            <text class="status-label">{{ order.statusLabel }}</text>
+            <text class="status-label">{{ statusText(order) }}</text>
             <text class="status-hint">{{ statusHint(order) }}</text>
           </view>
         </view>
@@ -28,6 +28,18 @@
           <text class="code-label">取餐号</text>
           <text class="code-value">{{ order.pickupCode }}</text>
         </view>
+      </view>
+
+      <!-- 骑手信息（外卖单） -->
+      <view v-if="showRider" class="card rider-card">
+        <view class="rider-left">
+          <text class="rider-icon">🛵</text>
+          <view class="rider-texts">
+            <text class="rider-name">{{ order.riderName ? '骑手 ' + order.riderName : '等待骑手接单' }}</text>
+            <text class="rider-status">{{ riderStatusText }}</text>
+          </view>
+        </view>
+        <view v-if="order.riderPhone" class="rider-call" @click="callRider">📞 联系骑手</view>
       </view>
 
       <!-- 进度时间线 -->
@@ -59,6 +71,8 @@
         <view class="fee-line"><text>商品金额</text><text>{{ yuan(order.amount) }}</text></view>
         <view v-if="Number(order.packingFee) > 0" class="fee-line"><text>打包费</text><text>{{ yuan(order.packingFee) }}</text></view>
         <view v-if="Number(order.deliveryFee) > 0" class="fee-line"><text>配送费</text><text>{{ yuan(order.deliveryFee) }}</text></view>
+        <view v-if="Number(order.couponAmount) > 0" class="fee-line discount"><text>优惠券</text><text>−{{ yuan(order.couponAmount) }}</text></view>
+        <view v-if="Number(order.pointsAmount) > 0" class="fee-line discount"><text>积分抵扣（{{ order.pointsUsed || 0 }} 积分）</text><text>−{{ yuan(order.pointsAmount) }}</text></view>
         <view class="fee-total">
           <text>{{ order.payStatus === 1 || order.payStatus === 2 ? '实付' : '应付' }} </text>
           <text class="price total-price">{{ yuan(order.totalAmount) }}</text>
@@ -72,6 +86,7 @@
         <template v-if="order.orderType === 2">
           <view class="info-row"><text class="info-label">收货人</text><text class="info-value">{{ order.consignee }} {{ order.phone }}</text></view>
           <view class="info-row"><text class="info-label">收货地址</text><text class="info-value">{{ order.address }}</text></view>
+          <view v-if="order.riderName" class="info-row"><text class="info-label">配送骑手</text><text class="info-value">{{ order.riderName }}<text v-if="order.riderPhone" class="link" @click="callRider">　📞 {{ order.riderPhone }}</text></text></view>
         </template>
         <template v-else-if="order.orderType === 3">
           <view class="info-row"><text class="info-label">联系电话</text><text class="info-value">{{ order.phone }}</text></view>
@@ -117,8 +132,9 @@ import OrderActions from '@/components/OrderActions.vue'
 import { getOrderDetail } from '@/api/order'
 import { getShopConfig } from '@/api/shop'
 import { imgUrl } from '@/utils/request'
-import { yuan, formatTime, statusColor } from '@/utils/format'
+import { yuan, formatTime, statusColor, statusText, DELIVERY_STATUS_LABEL } from '@/utils/format'
 import { statusHint } from '@/utils/orderActions'
+import { connectAppWs } from '@/utils/ws'
 
 const orderId = ref('')
 const order = ref(null)
@@ -127,32 +143,57 @@ const loaded = ref(false)
 const countdown = ref('')
 let pollTimer = null
 let countdownTimer = null
+let ws = null
 
 const statusIcon = computed(() => {
   if (!order.value) return ''
   return { 1: '💰', 2: '📨', 3: '👨‍🍳', 4: order.value.orderType === 2 ? '🛵' : order.value.orderType === 3 ? '🥡' : '🍽️', 5: '✅', 6: '🚫' }[order.value.status] || '🧾'
 })
 
+/** 外卖单从待接单起展示骑手区块 */
+const showRider = computed(() => {
+  const o = order.value
+  return !!o && o.orderType === 2 && [2, 3, 4, 5].includes(o.status) && (o.riderName || Number(o.deliveryStatus) > 0 || o.status >= 3)
+})
+const riderStatusText = computed(() => {
+  const o = order.value
+  if (!o) return ''
+  const ds = Number(o.deliveryStatus) || 0
+  if (o.status === 5) return '已送达'
+  if (ds === 0) return o.status >= 3 ? '商家备餐中，等待骑手接单' : '待派单'
+  if (ds === 1) return o.status >= 4 ? '骑手正在赶往门店取餐' : `骑手已接单 · ${DELIVERY_STATUS_LABEL[1]}`
+  return DELIVERY_STATUS_LABEL[ds] || ''
+})
+
 const timeline = computed(() => {
   const o = order.value
   if (!o) return []
-  const readyLabel = o.orderType === 1 ? '已上菜' : o.orderType === 2 ? '开始配送' : '待取餐'
+  const readyLabel = o.orderType === 1 ? '已上菜' : o.orderType === 2 ? '餐品已出餐' : '待取餐'
   const rows = [
     { key: 'create', label: '订单已提交', time: o.createTime },
     { key: 'pay', label: '支付成功', time: o.payTime },
     { key: 'accept', label: '商家已接单', time: o.acceptTime },
+    { key: 'assign', label: `骑手已接单${o.riderName ? '（' + o.riderName + '）' : ''}`, time: o.orderType === 2 ? o.assignTime : null },
     { key: 'ready', label: readyLabel, time: o.readyTime },
+    { key: 'pickup', label: '骑手已取餐，配送中', time: o.orderType === 2 ? o.pickupTime : null },
+    { key: 'deliver', label: '已送达', time: o.orderType === 2 ? o.deliverTime : null },
     { key: 'complete', label: '订单完成', time: o.completeTime },
     { key: 'cancel', label: '订单已取消', time: o.cancelTime },
   ]
-  return rows.filter((r) => !!r.time)
+  const toTs = (t) => {
+    const d = new Date(String(t).replace('T', ' ').replace(/-/g, '/'))
+    return isNaN(d.getTime()) ? 0 : d.getTime()
+  }
+  return rows.filter((r) => !!r.time).sort((a, b) => toTs(a.time) - toTs(b.time))
 })
 
 const payMethodText = computed(() => {
   const o = order.value
   if (!o) return ''
   if (o.payStatus === 0) return '未支付'
-  return o.payMethod === 'mock' || !o.payMethod ? '模拟支付' : o.payMethod
+  if (o.payMethod === 'mock' || !o.payMethod) return '模拟支付'
+  if (o.payMethod === 'wechat' || o.payMethod === 'wxpay') return '微信支付'
+  return o.payMethod
 })
 
 const tablewareText = computed(() => {
@@ -213,20 +254,40 @@ function clearCountdown() {
   if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null }
 }
 
+/** WebSocket：收到本订单的 ORDER 事件即刷新（轮询作兜底） */
+function openWs() {
+  closeWs()
+  if (!uni.getStorageSync('eatnow_token')) return
+  ws = connectAppWs((msg) => {
+    if (!msg || msg.type !== 'ORDER') return
+    if (msg.orderId && String(msg.orderId) !== String(orderId.value)) return
+    load(true)
+  })
+}
+function closeWs() {
+  if (ws) {
+    ws.close()
+    ws = null
+  }
+}
+
 onLoad((options) => {
   orderId.value = (options && options.id) || ''
   getShopConfig().then((cfg) => (shop.value = cfg || {})).catch(() => {})
 })
 onShow(() => {
   load()
+  openWs()
 })
 onHide(() => {
   clearPolling()
   clearCountdown()
+  closeWs()
 })
 onUnload(() => {
   clearPolling()
   clearCountdown()
+  closeWs()
 })
 
 function onChanged() {
@@ -238,6 +299,9 @@ function copy(text) {
 }
 function callShop() {
   if (shop.value.phone) uni.makePhoneCall({ phoneNumber: shop.value.phone })
+}
+function callRider() {
+  if (order.value && order.value.riderPhone) uni.makePhoneCall({ phoneNumber: String(order.value.riderPhone) })
 }
 </script>
 
@@ -261,6 +325,14 @@ function callShop() {
 .code-label { font-size: 24rpx; color: #999; }
 .code-value { font-size: 64rpx; font-weight: bold; color: #333; margin-top: 8rpx; letter-spacing: 4rpx; }
 
+.rider-card { display: flex; align-items: center; justify-content: space-between; padding: 24rpx 30rpx; }
+.rider-left { display: flex; align-items: center; min-width: 0; }
+.rider-icon { font-size: 52rpx; margin-right: 20rpx; }
+.rider-texts { display: flex; flex-direction: column; min-width: 0; }
+.rider-name { font-size: 28rpx; font-weight: bold; color: #333; }
+.rider-status { font-size: 24rpx; color: #999; margin-top: 4rpx; }
+.rider-call { font-size: 24rpx; color: #ff6b35; border: 1rpx solid #ff6b35; border-radius: 28rpx; padding: 8rpx 20rpx; flex-shrink: 0; margin-left: 12rpx; }
+
 .card-title { font-size: 28rpx; font-weight: bold; color: #333; padding: 24rpx 30rpx 10rpx; }
 .timeline { padding: 10rpx 30rpx 24rpx; }
 .tl-item { display: flex; position: relative; padding-bottom: 28rpx; }
@@ -282,6 +354,7 @@ function callShop() {
 .item-total { font-size: 28rpx; color: #333; }
 .fee-line { display: flex; justify-content: space-between; padding: 12rpx 30rpx; font-size: 26rpx; color: #666; }
 .fee-line:first-of-type { margin-top: 10rpx; border-top: 1rpx dashed #eee; padding-top: 20rpx; }
+.fee-line.discount { color: #ff6b35; }
 .fee-total { display: flex; justify-content: flex-end; align-items: baseline; padding: 16rpx 30rpx 24rpx; font-size: 28rpx; color: #333; }
 .total-price { font-size: 36rpx; }
 .refund-tag { font-size: 20rpx; color: #999; border: 1rpx solid #ddd; border-radius: 6rpx; padding: 0 8rpx; margin-left: 12rpx; }

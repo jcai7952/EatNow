@@ -12,6 +12,8 @@ import lombok.EqualsAndHashCode;
 @TableName("category")
 public class Category extends BaseEntity {
 
+    private Long shopId;
+
     @NotBlank(message = "分类名称不能为空")
     private String name;
     /** 1菜品分类 2套餐分类 */

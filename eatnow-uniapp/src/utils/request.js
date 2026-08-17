@@ -1,5 +1,6 @@
 // 统一请求封装：H5 走 vite 代理(相对路径)，小程序/App 走绝对地址
 // 后端统一响应 {code, msg, data}，code===0 成功；token 放请求头 Authorization(不加 Bearer)
+// v2：每个请求带 X-Shop-Id（当前门店，来自购物车缓存，默认 1）
 import { BASE_URL, STATIC_BASE } from '../config'
 
 /** 把后端返回的 /upload/xxx 拼成可访问地址（小程序不能用相对路径） */
@@ -14,8 +15,23 @@ export function imgUrl(path) {
   // #endif
 }
 
+/** 当前门店 id：直接读购物车缓存，避免 store 循环引用 */
+export function currentShopId() {
+  try {
+    const saved = uni.getStorageSync('eatnow_cart')
+    return String((saved && saved.shopId) || 1)
+  } catch (e) {
+    return '1'
+  }
+}
+
+/**
+ * options: {url, method, data, silent}
+ * silent=true：失败不 toast、401 不跳登录（用于购物车同步等后台请求）
+ */
 export function request(options) {
   const token = uni.getStorageSync('eatnow_token')
+  const silent = !!options.silent
   return new Promise((resolve, reject) => {
     uni.request({
       url: BASE_URL + '/api' + options.url,
@@ -23,6 +39,7 @@ export function request(options) {
       data: options.data || {},
       header: {
         'Content-Type': 'application/json',
+        'X-Shop-Id': currentShopId(),
         ...(token ? { Authorization: token } : {}),
       },
       success: (res) => {
@@ -32,16 +49,18 @@ export function request(options) {
         } else if (body && body.code === 401) {
           uni.removeStorageSync('eatnow_token')
           uni.removeStorageSync('eatnow_user')
-          uni.showToast({ title: '请先登录', icon: 'none' })
-          setTimeout(() => uni.navigateTo({ url: '/pages/mine/login' }), 500)
+          if (!silent) {
+            uni.showToast({ title: '请先登录', icon: 'none' })
+            setTimeout(() => uni.navigateTo({ url: '/pages/mine/login' }), 500)
+          }
           reject(body)
         } else {
-          uni.showToast({ title: (body && body.msg) || '请求失败', icon: 'none' })
+          if (!silent) uni.showToast({ title: (body && body.msg) || '请求失败', icon: 'none' })
           reject(body)
         }
       },
       fail: (err) => {
-        uni.showToast({ title: '网络错误', icon: 'none' })
+        if (!silent) uni.showToast({ title: '网络错误', icon: 'none' })
         reject(err)
       },
     })
@@ -49,10 +68,10 @@ export function request(options) {
 }
 
 export const http = {
-  get: (url, data) => request({ url, method: 'GET', data }),
-  post: (url, data) => request({ url, method: 'POST', data }),
-  put: (url, data) => request({ url, method: 'PUT', data }),
-  del: (url, data) => request({ url, method: 'DELETE', data }),
+  get: (url, data, opts) => request({ url, method: 'GET', data, ...(opts || {}) }),
+  post: (url, data, opts) => request({ url, method: 'POST', data, ...(opts || {}) }),
+  put: (url, data, opts) => request({ url, method: 'PUT', data, ...(opts || {}) }),
+  del: (url, data, opts) => request({ url, method: 'DELETE', data, ...(opts || {}) }),
 }
 
 /** 上传图片到 /api/upload/image，返回图片相对路径 url */
@@ -65,6 +84,7 @@ export function upload(filePath, formData) {
       name: 'file',
       formData: formData || {},
       header: {
+        'X-Shop-Id': currentShopId(),
         ...(token ? { Authorization: token } : {}),
       },
       success: (res) => {

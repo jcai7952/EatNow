@@ -23,5 +23,10 @@ export const orderApi = {
   ready: (id: string) => request<void>({ url: `/admin/order/${id}/ready`, method: 'post' }),
   complete: (id: string) => request<void>({ url: `/admin/order/${id}/complete`, method: 'post' }),
   cancel: (id: string, reason: string) =>
-    request<void>({ url: `/admin/order/${id}/cancel`, method: 'post', data: { reason } })
+    request<void>({ url: `/admin/order/${id}/cancel`, method: 'post', data: { reason } }),
+  /** 外卖单派单（delivery_status 0/1 → 1 并写骑手） */
+  assign: (id: string, riderId: string) =>
+    request<void>({ url: `/admin/order/${id}/assign`, method: 'post', data: { riderId } }),
+  /** 重打小票 */
+  print: (id: string) => request<void>({ url: `/admin/order/${id}/print`, method: 'post' })
 }

@@ -18,6 +18,12 @@ export default defineConfig({
       '/seed': {
         target: 'http://localhost:8080',
         changeOrigin: true
+      },
+      // WebSocket 推送 /ws/app
+      '/ws': {
+        target: 'ws://localhost:8080',
+        ws: true,
+        changeOrigin: true
       }
     }
   }

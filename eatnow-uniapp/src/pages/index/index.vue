@@ -7,13 +7,20 @@
         <view v-else class="logo logo--empty">🍽️</view>
         <view class="shop-info">
           <view class="shop-name-row">
-            <text class="shop-name">{{ shop.name || 'EatNow' }}</text>
+            <text class="shop-name">{{ shop.name || cart.shopName || 'EatNow' }}</text>
             <text class="status-badge" :class="shop.openStatus === 1 ? 'open' : 'closed'">
               {{ shop.openStatus === 1 ? '营业中' : '已打烊' }}
             </text>
           </view>
+          <view class="rating-line" @click="goReviews">
+            <text class="rating-star">★</text>
+            <text class="rating-num">{{ ratingText }}</text>
+            <text class="rating-count">{{ shop.reviewCount || 0 }} 条评价 ›</text>
+            <text v-if="distance" class="rating-distance">📍 距您 {{ distance }}</text>
+          </view>
           <text class="shop-hours">🕒 营业时间 {{ shop.businessHours || '--' }}</text>
         </view>
+        <view class="switch-shop" @click="goShopList">切换门店 ›</view>
       </view>
       <view class="shop-meta">
         <view class="meta-line" @click="openLocation">
@@ -32,6 +39,16 @@
     <view v-if="shop.announcement" class="notice card">
       <text class="notice-icon">📢</text>
       <text class="notice-text">{{ shop.announcement }}</text>
+    </view>
+
+    <!-- 领券中心入口 -->
+    <view class="coupon-entry card" :class="{ 'no-notice': !shop.announcement }" @click="goCouponCenter">
+      <text class="ce-icon">🎁</text>
+      <view class="ce-texts">
+        <text class="ce-title">领券中心</text>
+        <text class="ce-sub">领取优惠券，下单更划算</text>
+      </view>
+      <text class="ce-btn">去领取 ›</text>
     </view>
 
     <!-- 三大入口 -->
@@ -117,7 +134,7 @@ import { getShopConfig } from '@/api/shop'
 import { getMenu } from '@/api/menu'
 import { useCartStore } from '@/store/cart'
 import { imgUrl } from '@/utils/request'
-import { yuan } from '@/utils/format'
+import { yuan, distanceText, haversineKm } from '@/utils/format'
 import { pickTable } from '@/utils/table'
 
 const cart = useCartStore()
@@ -126,6 +143,7 @@ const categories = ref([])
 const loaded = ref(false)
 const popupVisible = ref(false)
 const popupItem = ref({})
+let loadedShopId = null // 上次加载数据时的门店，切换门店后重新加载
 
 const allItems = computed(() => {
   const list = []
@@ -134,12 +152,34 @@ const allItems = computed(() => {
 })
 const recommends = computed(() => allItems.value.filter((i) => i.isRecommend === 1))
 const hots = computed(() => [...allItems.value].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 6))
+const ratingText = computed(() => {
+  const r = Number(shop.value.rating)
+  return r > 0 ? r.toFixed(1) : '暂无评分'
+})
+/** 距离：使用门店列表页缓存的最近一次定位（避免首页主动弹定位授权） */
+const distance = computed(() => {
+  const s = shop.value
+  if (!s || s.longitude === undefined || s.longitude === null) return ''
+  let loc = null
+  try { loc = uni.getStorageSync('eatnow_loc') } catch (e) { loc = null }
+  if (!loc || !loc.lng) return ''
+  return distanceText(haversineKm(loc.lng, loc.lat, s.longitude, s.latitude))
+})
+
+/** 记录当前门店名（首次启动无门店名 / 服务端解析到的门店与本地不一致时同步） */
+function applyShop(cfg) {
+  if (!cfg) return
+  if (cfg.id !== undefined && cfg.id !== null) cart.setShop({ id: cfg.id, name: cfg.name })
+  else if (cfg.name && cfg.name !== cart.shopName) { cart.shopName = cfg.name; cart.persist() }
+}
 
 async function loadAll() {
+  loadedShopId = String(cart.shopId)
   try {
     const [cfg, menu] = await Promise.all([getShopConfig(), getMenu()])
     shop.value = cfg || {}
     categories.value = menu || []
+    applyShop(cfg)
     if (cfg && cfg.name) uni.setNavigationBarTitle({ title: cfg.name })
   } catch (e) {
     // wrapper 已 toast
@@ -150,7 +190,15 @@ async function loadAll() {
 
 onLoad(() => loadAll())
 onShow(() => {
-  if (loaded.value) getShopConfig().then((cfg) => (shop.value = cfg || shop.value)).catch(() => {})
+  if (!loaded.value) return
+  if (loadedShopId !== String(cart.shopId)) {
+    // 从门店列表切换了门店：整体重载
+    shop.value = {}
+    categories.value = []
+    loadAll()
+    return
+  }
+  getShopConfig().then((cfg) => { shop.value = cfg || shop.value; applyShop(cfg) }).catch(() => {})
 })
 onPullDownRefresh(async () => {
   await loadAll()
@@ -169,6 +217,15 @@ function openLocation() {
 
 function goMenu() {
   uni.switchTab({ url: '/pages/menu/menu' })
+}
+function goShopList() {
+  uni.navigateTo({ url: '/pages/shop/list' })
+}
+function goCouponCenter() {
+  uni.navigateTo({ url: '/pages/coupon/center' })
+}
+function goReviews() {
+  uni.navigateTo({ url: '/pages/review/list' })
 }
 
 function goMode(type) {
@@ -234,7 +291,17 @@ function addItem(it) {
 .status-badge { font-size: 22rpx; padding: 4rpx 14rpx; border-radius: 20rpx; flex-shrink: 0; }
 .status-badge.open { background: rgba(255, 255, 255, 0.92); color: #ff6b35; font-weight: 500; }
 .status-badge.closed { background: rgba(0, 0, 0, 0.3); color: #fff; }
-.shop-hours { display: block; margin-top: 12rpx; font-size: 24rpx; opacity: 0.92; }
+.shop-hours { display: block; margin-top: 8rpx; font-size: 24rpx; opacity: 0.92; }
+.rating-line { display: flex; align-items: center; margin-top: 8rpx; font-size: 22rpx; flex-wrap: wrap; }
+.rating-star { color: #ffd666; margin-right: 4rpx; }
+.rating-num { font-weight: bold; margin-right: 8rpx; }
+.rating-count { opacity: 0.9; }
+.rating-distance { margin-left: 12rpx; opacity: 0.95; }
+.switch-shop {
+  flex-shrink: 0; align-self: flex-start;
+  font-size: 22rpx; padding: 6rpx 16rpx; margin-left: 12rpx;
+  border: 1rpx solid rgba(255,255,255,0.8); border-radius: 24rpx; white-space: nowrap;
+}
 .shop-meta { margin-top: 24rpx; }
 .meta-line { display: flex; align-items: center; font-size: 26rpx; margin-top: 10rpx; opacity: 0.95; }
 .meta-icon { margin-right: 10rpx; }
@@ -250,6 +317,19 @@ function addItem(it) {
 }
 .notice-icon { margin-right: 12rpx; font-size: 28rpx; }
 .notice-text { flex: 1; font-size: 24rpx; color: #666; line-height: 1.5; }
+
+.coupon-entry {
+  display: flex; align-items: center;
+  padding: 18rpx 24rpx; margin-top: 16rpx;
+  background: linear-gradient(90deg, #fff7f2, #fff);
+  border: 1rpx solid #ffe0d0;
+}
+.coupon-entry.no-notice { margin-top: -60rpx; position: relative; box-shadow: 0 6rpx 20rpx rgba(255, 107, 53, 0.08); }
+.ce-icon { font-size: 40rpx; margin-right: 16rpx; }
+.ce-texts { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.ce-title { font-size: 28rpx; font-weight: bold; color: #333; }
+.ce-sub { font-size: 22rpx; color: #999; margin-top: 2rpx; }
+.ce-btn { font-size: 24rpx; color: #fff; background: #ff6b35; border-radius: 24rpx; padding: 8rpx 20rpx; }
 
 .entries { display: flex; padding: 24rpx 16rpx; margin-top: 20rpx; }
 .entry {

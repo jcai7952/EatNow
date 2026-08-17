@@ -8,11 +8,13 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
-/** 桌台 */
+/** 桌台（按门店归属，桌号在门店内唯一） */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("dining_table")
 public class DiningTable extends BaseEntity {
+
+    private Long shopId;
 
     @NotBlank(message = "桌号不能为空")
     private String tableNo;

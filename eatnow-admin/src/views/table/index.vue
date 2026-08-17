@@ -167,11 +167,16 @@ import QRCode from 'qrcode'
 import OrderStatusTag from '@/components/OrderStatusTag.vue'
 import OrderDetailDrawer from '@/components/OrderDetailDrawer.vue'
 import { tableApi, type TableForm } from '@/api/table'
-import { shopApi } from '@/api/shop'
+import { settingApi, SETTING_KEYS } from '@/api/setting'
+import { useShopStore } from '@/stores/shop'
+import { useUserStore } from '@/stores/user'
 import { money, PAY_STATUS_MAP, TABLE_STATUS_MAP } from '@/utils/format'
 import type { DiningTable, OrderVO, OrderDetail } from '@/types'
 
 const DEFAULT_QR_BASE = 'http://localhost:5320/#/'
+
+const shopStore = useShopStore()
+const userStore = useUserStore()
 
 /* ---------- 列表 ---------- */
 const loading = ref(false)
@@ -305,17 +310,22 @@ const qrVisible = ref(false)
 const qrDataUrl = ref('')
 const qrBaseUrl = ref(DEFAULT_QR_BASE)
 
+/** 二维码基址来自系统设置 qr_base_url（SUPER 在「系统设置」维护） */
 async function ensureQrBase() {
   try {
-    const cfg = await shopApi.getConfig()
-    if (cfg.qrBaseUrl) qrBaseUrl.value = cfg.qrBaseUrl
+    const settings = await settingApi.get(true)
+    const v = settings?.[SETTING_KEYS.QR_BASE_URL]
+    if (v) qrBaseUrl.value = v
   } catch {
     // 使用默认
   }
 }
 
+/** 当前门店 id：切换器选中值 → 登录人所属门店 → 1 */
+const currentShopId = computed(() => shopStore.currentShopId || userStore.shopId || '1')
+
 function buildLink(t: DiningTable) {
-  return `${qrBaseUrl.value}pages/menu/menu?tableId=${t.id}`
+  return `${qrBaseUrl.value}pages/menu/menu?shopId=${currentShopId.value}&tableId=${t.id}`
 }
 
 const qrLink = computed(() => (currentTable.value ? buildLink(currentTable.value) : ''))

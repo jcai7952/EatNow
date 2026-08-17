@@ -27,6 +27,12 @@ public class OrderSubmitDTO {
     private Integer tablewareNumber;
     private String remark;
 
+    /** 使用的用户优惠券 id（可选） */
+    private Long userCouponId;
+    /** 想使用的积分数（可选；服务端按规则封顶） */
+    @Min(value = 0, message = "积分不能为负数")
+    private Integer usePoints;
+
     @NotEmpty(message = "购物车为空")
     @Valid
     private List<OrderItemDTO> items;

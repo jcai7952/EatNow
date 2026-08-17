@@ -19,6 +19,8 @@ public class AppUser extends BaseEntity {
     private String avatar;
     /** 0未知 1男 2女 */
     private Integer gender;
+    /** 积分余额 */
+    private Integer points;
     /** 1正常 0禁用 */
     private Integer status;
     private LocalDateTime lastLoginTime;

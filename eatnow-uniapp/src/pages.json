@@ -5,11 +5,19 @@
     { "path": "pages/order/checkout", "style": { "navigationBarTitleText": "确认订单" } },
     { "path": "pages/order/list", "style": { "navigationBarTitleText": "我的订单", "enablePullDownRefresh": true } },
     { "path": "pages/order/detail", "style": { "navigationBarTitleText": "订单详情" } },
+    { "path": "pages/order/review", "style": { "navigationBarTitleText": "评价订单" } },
     { "path": "pages/mine/mine", "style": { "navigationBarTitleText": "我的" } },
     { "path": "pages/mine/login", "style": { "navigationBarTitleText": "登录" } },
     { "path": "pages/mine/profile", "style": { "navigationBarTitleText": "个人信息" } },
     { "path": "pages/mine/address", "style": { "navigationBarTitleText": "收货地址" } },
-    { "path": "pages/mine/address-edit", "style": { "navigationBarTitleText": "编辑地址" } }
+    { "path": "pages/mine/address-edit", "style": { "navigationBarTitleText": "编辑地址" } },
+    { "path": "pages/shop/list", "style": { "navigationBarTitleText": "选择门店", "enablePullDownRefresh": true } },
+    { "path": "pages/coupon/center", "style": { "navigationBarTitleText": "领券中心", "enablePullDownRefresh": true } },
+    { "path": "pages/coupon/mine", "style": { "navigationBarTitleText": "我的优惠券" } },
+    { "path": "pages/points/log", "style": { "navigationBarTitleText": "积分明细", "enablePullDownRefresh": true } },
+    { "path": "pages/review/list", "style": { "navigationBarTitleText": "门店评价", "enablePullDownRefresh": true } },
+    { "path": "pages/rider/login", "style": { "navigationBarTitleText": "骑手登录", "navigationBarBackgroundColor": "#1f6feb" } },
+    { "path": "pages/rider/home", "style": { "navigationBarTitleText": "骑手工作台", "navigationBarBackgroundColor": "#1f6feb", "enablePullDownRefresh": true } }
   ],
   "tabBar": {
     "color": "#999999",

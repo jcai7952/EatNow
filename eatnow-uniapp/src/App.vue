@@ -1,7 +1,16 @@
 <script>
+import { useCartStore } from '@/store/cart'
+
 export default {
   onLaunch() {
     console.log('EatNow App Launch')
+    // 首次启动（本地无门店名）：拉取当前门店配置并记录门店名，供各页面展示
+    try {
+      const cart = useCartStore()
+      if (!cart.shopName) cart.loadShopInfo()
+    } catch (e) {
+      // ignore
+    }
   },
 }
 </script>

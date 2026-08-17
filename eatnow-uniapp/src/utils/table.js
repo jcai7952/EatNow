@@ -1,10 +1,29 @@
 // 桌台选择：小程序端扫码，H5 端手动输入桌号
+// v2：桌台二维码形如 {qr_base_url}pages/menu/menu?shopId=1&tableId=1，扫码后先切门店再查桌台
 import { getTableById, getTableByNo } from '@/api/shop'
+import { useCartStore } from '@/store/cart'
 
-/** 从扫码结果(如 http://host/#/pages/menu/menu?tableId=3)中解析 tableId */
+/** 从扫码结果(如 http://host/#/pages/menu/menu?shopId=1&tableId=3)中解析 tableId */
 export function parseTableId(str) {
   const m = /[?&]tableId=(\d+)/.exec(String(str || ''))
   return m ? m[1] : ''
+}
+
+/** 从扫码结果中解析 shopId（无则返回 ''） */
+export function parseShopId(str) {
+  const m = /[?&]shopId=(\d+)/.exec(String(str || ''))
+  return m ? m[1] : ''
+}
+
+/** 若扫码结果带 shopId 且与当前门店不同，则先切换门店（清空购物车），并补拉门店名 */
+export async function applyScannedShop(str) {
+  const shopId = parseShopId(str)
+  if (!shopId) return false
+  const cart = useCartStore()
+  if (String(shopId) === String(cart.shopId)) return false
+  cart.setShop({ id: shopId })
+  await cart.loadShopInfo()
+  return true
 }
 
 /**
@@ -26,7 +45,12 @@ export function pickTable() {
           return
         }
         try {
+          const switched = await applyScannedShop(res.result)
           const table = await getTableById(id)
+          if (switched) {
+            const cart = useCartStore()
+            uni.showToast({ title: `已切换到 ${cart.shopName || '所扫门店'}`, icon: 'none' })
+          }
           resolve(table)
         } catch (e) {
           resolve(null)
@@ -51,6 +75,13 @@ export function pickTable() {
           return
         }
         try {
+          // 允许直接粘贴桌台二维码链接
+          const idFromUrl = parseTableId(no)
+          if (idFromUrl) {
+            await applyScannedShop(no)
+            resolve(await getTableById(idFromUrl))
+            return
+          }
           const table = await getTableByNo(no)
           resolve(table)
         } catch (e) {

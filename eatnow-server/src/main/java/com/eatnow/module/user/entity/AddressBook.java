@@ -7,6 +7,8 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.math.BigDecimal;
+
 /** 地址簿 */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -28,6 +30,11 @@ public class AddressBook extends BaseEntity {
 
     @NotBlank(message = "详细地址不能为空")
     private String detail;
+
+    /** 经度（定位回填，可空） */
+    private BigDecimal longitude;
+    /** 纬度 */
+    private BigDecimal latitude;
 
     /** 家 / 公司 / 学校 */
     private String label;

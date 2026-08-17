@@ -55,6 +55,8 @@ public class AddressBookService extends ServiceImpl<AddressBookMapper, AddressBo
         exists.setDistrict(address.getDistrict());
         exists.setDetail(address.getDetail());
         exists.setLabel(address.getLabel());
+        exists.setLongitude(address.getLongitude());
+        exists.setLatitude(address.getLatitude());
         if (Integer.valueOf(1).equals(address.getIsDefault())) {
             clearDefault(userId);
             exists.setIsDefault(1);

@@ -23,14 +23,35 @@ export const ORDER_STATUS_MAP: Record<number, { label: string; type: '' | 'succe
   6: { label: '已取消', type: 'info' }
 }
 
-/** 状态 4 按订单类型展示不同文案 */
-export function statusLabel(status: number, orderType: number): string {
+/** 外卖配送状态 */
+export const DELIVERY_STATUS_MAP: Record<number, { label: string; type: 'success' | 'warning' | 'info' | 'danger' | 'primary' }> = {
+  0: { label: '待派单', type: 'warning' },
+  1: { label: '待取餐', type: 'primary' },
+  2: { label: '配送中', type: 'primary' },
+  3: { label: '已送达', type: 'success' }
+}
+
+export function deliveryStatusLabel(deliveryStatus?: number | null): string {
+  return DELIVERY_STATUS_MAP[Number(deliveryStatus ?? 0)]?.label ?? '待派单'
+}
+
+/**
+ * 状态 4 按订单类型展示不同文案。
+ * 外卖单 status=4：deliveryStatus=2 → 配送中，否则 待骑手取餐。
+ */
+export function statusLabel(status: number, orderType: number, deliveryStatus?: number | null): string {
   if (status === 4) {
     if (orderType === 1) return '已上菜'
-    if (orderType === 2) return '配送中'
+    if (orderType === 2) return Number(deliveryStatus ?? 0) === 2 ? '配送中' : '待骑手取餐'
     if (orderType === 3) return '待取餐'
   }
   return ORDER_STATUS_MAP[status]?.label ?? '未知'
+}
+
+/** 商家"出餐"动作在不同订单类型下的文案（外卖单出餐后等待骑手取餐） */
+export function readyActionLabel(orderType: number): string {
+  if (orderType === 1) return '上菜'
+  return '出餐'
 }
 
 export const PAY_STATUS_MAP: Record<number, string> = {

@@ -1,5 +1,6 @@
 package com.eatnow.module.report.service;
 
+import com.eatnow.common.ShopContext;
 import com.eatnow.common.enums.OrderStatus;
 import com.eatnow.common.enums.OrderType;
 import com.eatnow.module.report.mapper.ReportMapper;
@@ -33,7 +34,7 @@ public class ReportService {
     public Map<String, Object> overview(LocalDate begin, LocalDate end) {
         LocalDateTime b = begin.atStartOfDay();
         LocalDateTime e = end.plusDays(1).atStartOfDay();
-        Map<String, Object> raw = reportMapper.overview(b, e);
+        Map<String, Object> raw = reportMapper.overview(ShopContext.get(), b, e);
         Map<String, Object> vo = new LinkedHashMap<>();
         BigDecimal turnover = toDecimal(raw.get("turnover"));
         long orderCount = toLong(raw.get("orderCount"));
@@ -51,7 +52,7 @@ public class ReportService {
 
     /** 按天营业额，补齐无数据的日期 */
     public List<Map<String, Object>> turnover(LocalDate begin, LocalDate end) {
-        List<Map<String, Object>> rows = reportMapper.turnoverByDay(begin.atStartOfDay(), end.plusDays(1).atStartOfDay());
+        List<Map<String, Object>> rows = reportMapper.turnoverByDay(ShopContext.get(), begin.atStartOfDay(), end.plusDays(1).atStartOfDay());
         Map<String, Map<String, Object>> byDay = new HashMap<>();
         for (Map<String, Object> r : rows) {
             byDay.put(String.valueOf(r.get("day")), r);
@@ -69,7 +70,7 @@ public class ReportService {
     }
 
     public List<Map<String, Object>> orderTypes(LocalDate begin, LocalDate end) {
-        List<Map<String, Object>> rows = reportMapper.orderTypeStats(begin.atStartOfDay(), end.plusDays(1).atStartOfDay());
+        List<Map<String, Object>> rows = reportMapper.orderTypeStats(ShopContext.get(), begin.atStartOfDay(), end.plusDays(1).atStartOfDay());
         Map<Integer, Map<String, Object>> byType = new HashMap<>();
         for (Map<String, Object> r : rows) {
             byType.put((int) toLong(r.get("orderType")), r);
@@ -88,7 +89,7 @@ public class ReportService {
     }
 
     public List<Map<String, Object>> topDishes(LocalDate begin, LocalDate end, int limit) {
-        List<Map<String, Object>> rows = reportMapper.topDishes(begin.atStartOfDay(), end.plusDays(1).atStartOfDay(), Math.max(1, Math.min(limit, 50)));
+        List<Map<String, Object>> rows = reportMapper.topDishes(ShopContext.get(), begin.atStartOfDay(), end.plusDays(1).atStartOfDay(), Math.max(1, Math.min(limit, 50)));
         List<Map<String, Object>> result = new ArrayList<>();
         for (Map<String, Object> r : rows) {
             Map<String, Object> item = new LinkedHashMap<>();
@@ -102,7 +103,7 @@ public class ReportService {
 
     public List<Map<String, Object>> statusCounts() {
         Map<Integer, Long> counts = new HashMap<>();
-        for (Map<String, Object> r : reportMapper.statusCounts()) {
+        for (Map<String, Object> r : reportMapper.statusCounts(ShopContext.get())) {
             counts.put((int) toLong(r.get("status")), toLong(r.get("cnt")));
         }
         List<Map<String, Object>> result = new ArrayList<>();

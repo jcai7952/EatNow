@@ -10,12 +10,14 @@ const props = withDefaults(
   defineProps<{
     status: number
     orderType: number
+    /** 外卖配送状态（status=4 时区分 配送中 / 待骑手取餐） */
+    deliveryStatus?: number | null
     size?: 'large' | 'default' | 'small'
   }>(),
-  { size: 'default' }
+  { size: 'default', deliveryStatus: undefined }
 )
 
-const label = computed(() => statusLabel(props.status, props.orderType))
+const label = computed(() => statusLabel(props.status, props.orderType, props.deliveryStatus))
 const tagType = computed(() => {
   const t = ORDER_STATUS_MAP[props.status]?.type
   return t === '' || !t ? 'info' : t

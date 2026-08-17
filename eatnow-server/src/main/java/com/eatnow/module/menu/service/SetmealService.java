@@ -5,8 +5,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.eatnow.common.BusinessException;
+import com.eatnow.common.LoginHelper;
 import com.eatnow.common.PageQuery;
 import com.eatnow.common.PageResult;
+import com.eatnow.common.ShopContext;
 import com.eatnow.module.menu.entity.Category;
 import com.eatnow.module.menu.entity.Dish;
 import com.eatnow.module.menu.entity.Setmeal;
@@ -23,6 +25,7 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/** 套餐（按 ShopContext 当前门店） */
 @Service
 @RequiredArgsConstructor
 public class SetmealService extends ServiceImpl<SetmealMapper, Setmeal> {
@@ -33,6 +36,7 @@ public class SetmealService extends ServiceImpl<SetmealMapper, Setmeal> {
 
     public PageResult<Setmeal> page(PageQuery query, String name, Long categoryId, Integer status) {
         LambdaQueryWrapper<Setmeal> wrapper = new LambdaQueryWrapper<Setmeal>()
+                .eq(Setmeal::getShopId, ShopContext.get())
                 .like(StrUtil.isNotBlank(name), Setmeal::getName, name)
                 .eq(categoryId != null, Setmeal::getCategoryId, categoryId)
                 .eq(status != null, Setmeal::getStatus, status)
@@ -43,49 +47,63 @@ public class SetmealService extends ServiceImpl<SetmealMapper, Setmeal> {
     }
 
     public List<Setmeal> listOnSale() {
-        List<Setmeal> list = lambdaQuery().eq(Setmeal::getStatus, 1).orderByAsc(Setmeal::getSort).list();
+        List<Setmeal> list = lambdaQuery().eq(Setmeal::getShopId, ShopContext.get())
+                .eq(Setmeal::getStatus, 1).orderByAsc(Setmeal::getSort).list();
         fill(list);
         return list;
     }
 
     public Setmeal requireById(Long id) {
-        Setmeal s = getById(id);
+        Setmeal s = id == null ? null : getById(id);
         if (s == null) throw new BusinessException("套餐不存在");
         return s;
     }
 
-    public Setmeal detail(Long id) {
+    /** 取套餐并校验属于当前门店（SUPER 不受限） */
+    public Setmeal requireInShop(Long id) {
         Setmeal s = requireById(id);
+        if (!LoginHelper.isSuper() && !Objects.equals(s.getShopId(), ShopContext.get())) {
+            throw new BusinessException("套餐不存在");
+        }
+        return s;
+    }
+
+    public Setmeal detail(Long id) {
+        Setmeal s = requireInShop(id);
         fill(List.of(s));
         return s;
     }
 
     @Transactional
     public Setmeal create(Setmeal dto) {
-        checkName(dto.getName(), null);
-        checkCategory(dto.getCategoryId());
+        Long shopId = ShopContext.get();
+        checkName(shopId, dto.getName(), null);
+        checkCategory(shopId, dto.getCategoryId());
         Setmeal s = new Setmeal();
+        s.setShopId(shopId);
         copy(dto, s);
         s.setSales(0);
         if (s.getStatus() == null) s.setStatus(1);
         save(s);
-        saveDishes(s.getId(), dto.getDishes());
-        return detail(s.getId());
+        saveDishes(shopId, s.getId(), dto.getDishes());
+        Setmeal created = requireById(s.getId());
+        fill(List.of(created));
+        return created;
     }
 
     @Transactional
     public void update(Long id, Setmeal dto) {
-        Setmeal s = requireById(id);
-        checkName(dto.getName(), id);
-        checkCategory(dto.getCategoryId());
+        Setmeal s = requireInShop(id);
+        checkName(s.getShopId(), dto.getName(), id);
+        checkCategory(s.getShopId(), dto.getCategoryId());
         copy(dto, s);
         updateById(s);
         setmealDishMapper.delete(new LambdaQueryWrapper<SetmealDish>().eq(SetmealDish::getSetmealId, id));
-        saveDishes(id, dto.getDishes());
+        saveDishes(s.getShopId(), id, dto.getDishes());
     }
 
     public void updateStatus(Long id, Integer status) {
-        Setmeal s = requireById(id);
+        Setmeal s = requireInShop(id);
         if (Integer.valueOf(1).equals(status)) {
             // 起售时校验包含的菜品均在售
             List<SetmealDish> dishes = listDishes(id);
@@ -101,7 +119,7 @@ public class SetmealService extends ServiceImpl<SetmealMapper, Setmeal> {
 
     @Transactional
     public void delete(Long id) {
-        Setmeal s = requireById(id);
+        Setmeal s = requireInShop(id);
         if (Integer.valueOf(1).equals(s.getStatus())) {
             throw new BusinessException("起售中的套餐不能删除，请先停售");
         }
@@ -138,7 +156,7 @@ public class SetmealService extends ServiceImpl<SetmealMapper, Setmeal> {
         });
     }
 
-    private void saveDishes(Long setmealId, List<SetmealDish> dishes) {
+    private void saveDishes(Long shopId, Long setmealId, List<SetmealDish> dishes) {
         if (dishes == null || dishes.isEmpty()) {
             throw new BusinessException("请至少选择一个菜品");
         }
@@ -147,7 +165,9 @@ public class SetmealService extends ServiceImpl<SetmealMapper, Setmeal> {
                 : dishMapper.selectBatchIds(dishIds).stream().collect(Collectors.toMap(Dish::getId, Function.identity()));
         for (SetmealDish sd : dishes) {
             Dish dish = sd.getDishId() == null ? null : dishMap.get(sd.getDishId());
-            if (dish == null) throw new BusinessException("套餐包含的菜品不存在");
+            if (dish == null || !Objects.equals(dish.getShopId(), shopId)) {
+                throw new BusinessException("套餐包含的菜品不存在或不属于当前门店");
+            }
             SetmealDish row = new SetmealDish();
             row.setSetmealId(setmealId);
             row.setDishId(dish.getId());
@@ -168,17 +188,17 @@ public class SetmealService extends ServiceImpl<SetmealMapper, Setmeal> {
         to.setSort(from.getSort() == null ? 0 : from.getSort());
     }
 
-    private void checkName(String name, Long excludeId) {
+    private void checkName(Long shopId, String name, Long excludeId) {
         if (name == null || name.isBlank()) throw new BusinessException("套餐名称不能为空");
-        Setmeal exists = lambdaQuery().eq(Setmeal::getName, name.trim()).one();
+        Setmeal exists = lambdaQuery().eq(Setmeal::getShopId, shopId).eq(Setmeal::getName, name.trim()).one();
         if (exists != null && !exists.getId().equals(excludeId)) {
             throw new BusinessException("套餐名称已存在");
         }
     }
 
-    private void checkCategory(Long categoryId) {
+    private void checkCategory(Long shopId, Long categoryId) {
         Category c = categoryId == null ? null : categoryMapper.selectById(categoryId);
-        if (c == null) throw new BusinessException("分类不存在");
+        if (c == null || !Objects.equals(c.getShopId(), shopId)) throw new BusinessException("分类不存在");
         if (!Integer.valueOf(2).equals(c.getType())) throw new BusinessException("请选择套餐分类");
     }
 }

@@ -29,13 +29,13 @@ public class AppOrderController {
     public record PayReq(String payMethod) {}
     public record CancelReq(String reason) {}
 
-    @Operation(summary = "提交订单 → {orderId, orderNo, totalAmount, payDeadline}")
+    @Operation(summary = "提交订单 → {orderId, orderNo, amount, couponAmount, pointsAmount, totalAmount, payDeadline}")
     @PostMapping("/submit")
     public Result<Map<String, Object>> submit(@Valid @RequestBody OrderSubmitDTO dto) {
         return Result.ok(orderService.submit(LoginHelper.userId(), dto));
     }
 
-    @Operation(summary = "支付（模拟）→ {orderId, payStatus, status, pickupCode}")
+    @Operation(summary = "支付：mock → {provider, paid, orderId, payStatus, status, pickupCode}；wechat → {provider, timeStamp, nonceStr, package, signType, paySign}")
     @PostMapping("/{id}/pay")
     public Result<Map<String, Object>> pay(@PathVariable Long id, @RequestBody(required = false) PayReq req) {
         return Result.ok(orderService.pay(LoginHelper.userId(), id, req == null ? null : req.payMethod()));

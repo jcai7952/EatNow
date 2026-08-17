@@ -1,6 +1,11 @@
 <template>
   <view class="wrap">
   <view class="page">
+    <!-- 门店栏 -->
+    <view class="shop-bar" @click="goShopList">
+      <text class="shop-bar-name">🏪 {{ shop.name || cart.shopName || 'EatNow' }}</text>
+      <text class="shop-bar-switch">切换门店 ›</text>
+    </view>
     <!-- 就餐模式栏 -->
     <view class="mode-bar">
       <view class="mode-left" @click="switchMode">
@@ -204,11 +209,22 @@ function cateCount(c) {
 }
 
 // ---------- 数据加载 ----------
+let loadedShopId = null
 async function loadData() {
+  const shopId = String(cart.shopId)
+  if (loadedShopId !== shopId) {
+    // 门店变化：清空旧菜单，重置分类联动
+    categories.value = []
+    activeCateId.value = ''
+    blockTops = []
+  }
+  loadedShopId = shopId
   try {
     const [cfg, menu] = await Promise.all([getShopConfig(), getMenu()])
     shop.value = cfg || {}
     categories.value = menu || []
+    // 记录门店名（扫码 / 首次进入时可能还没有）
+    if (cfg && cfg.id !== undefined && cfg.id !== null) cart.setShop({ id: cfg.id, name: cfg.name })
     cart.reconcile(categories.value)
     if (!activeCateId.value && categories.value.length) activeCateId.value = categories.value[0].id
     loaded.value = true
@@ -239,6 +255,12 @@ function measure() {
 
 onLoad(async (options) => {
   const opts = options || {}
+  // 桌台二维码：pages/menu/menu?shopId=1&tableId=1 —— 先切门店（清空购物车），再进桌台
+  if (opts.shopId && String(opts.shopId) !== String(cart.shopId)) {
+    cart.setShop({ id: opts.shopId })
+    await cart.loadShopInfo()
+    if (cart.shopName) uni.showToast({ title: `已切换到 ${cart.shopName}`, icon: 'none' })
+  }
   if (opts.tableId) {
     try {
       const t = await getTableById(opts.tableId)
@@ -254,6 +276,8 @@ onLoad(async (options) => {
 })
 
 onShow(() => {
+  // 登录态且本地购物车为空：拉取服务端购物车（跨设备 / 重新登录后恢复）
+  if (uni.getStorageSync('eatnow_token') && !cart.items.length) cart.syncFromServer()
   loadData()
 })
 
@@ -367,6 +391,10 @@ function clearCart() {
   })
 }
 
+function goShopList() {
+  uni.navigateTo({ url: '/pages/shop/list' })
+}
+
 async function switchMode() {
   uni.showActionSheet({
     itemList: ['🍽️ 堂食（扫码 / 输入桌号）', '🛵 外卖', '🥡 到店自取'],
@@ -420,6 +448,14 @@ async function goCheckout() {
   flex-direction: column;
   overflow: hidden;
 }
+
+/* 门店栏 */
+.shop-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10rpx 24rpx; background: #fff7f2; font-size: 24rpx;
+}
+.shop-bar-name { color: #333; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.shop-bar-switch { color: #ff6b35; flex-shrink: 0; margin-left: 12rpx; }
 
 /* 模式栏 */
 .mode-bar {

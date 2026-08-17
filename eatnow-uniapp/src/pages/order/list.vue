@@ -24,7 +24,7 @@
             <text class="oc-type">{{ typeIcon(o) }} {{ o.orderTypeLabel }}</text>
             <text v-if="o.orderType === 1 && o.tableNo" class="oc-chip">桌号 {{ o.tableNo }}</text>
             <text v-else-if="o.pickupCode" class="oc-chip">取餐号 {{ o.pickupCode }}</text>
-            <text class="oc-status" :style="{ color: statusColor(o.status) }">{{ o.statusLabel }}</text>
+            <text class="oc-status" :style="{ color: statusColor(o.status) }">{{ statusText(o) }}</text>
           </view>
           <view class="oc-body">
             <view class="oc-thumbs">
@@ -32,7 +32,7 @@
             </view>
             <view class="oc-summary">
               <text class="oc-names">{{ namesOf(o) }}</text>
-              <text class="oc-count">共 {{ countOf(o) }} 件</text>
+              <text class="oc-count">共 {{ countOf(o) }} 件<text v-if="o.orderType === 2 && o.riderName && [3, 4].includes(o.status)"> · 骑手 {{ o.riderName }}</text></text>
             </view>
             <text class="price oc-total">{{ yuan(o.totalAmount) }}</text>
           </view>
@@ -57,14 +57,17 @@
 
 <script setup>
 import { ref } from 'vue'
-import { onLoad, onShow, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { onLoad, onShow, onHide, onUnload, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import OrderActions from '@/components/OrderActions.vue'
 import { getOrderPage } from '@/api/order'
 import { useUserStore } from '@/store/user'
 import { imgUrl } from '@/utils/request'
-import { yuan, formatTime, statusColor } from '@/utils/format'
+import { yuan, formatTime, statusColor, statusText } from '@/utils/format'
+import { connectAppWs } from '@/utils/ws'
 
 const userStore = useUserStore()
+let ws = null
+let wsRefreshTimer = null
 
 const tabs = [
   { key: 'all', label: '全部', statuses: '' },
@@ -153,10 +156,31 @@ onLoad((options) => {
   }
 })
 
+/** WebSocket：任意订单事件 → 刷新列表（合并 500ms 内的多次事件） */
+function openWs() {
+  closeWs()
+  if (!userStore.isLogin) return
+  ws = connectAppWs((msg) => {
+    if (!msg || msg.type !== 'ORDER') return
+    if (wsRefreshTimer) clearTimeout(wsRefreshTimer)
+    wsRefreshTimer = setTimeout(() => {
+      wsRefreshTimer = null
+      fetchPage(true)
+    }, 500)
+  })
+}
+function closeWs() {
+  if (wsRefreshTimer) { clearTimeout(wsRefreshTimer); wsRefreshTimer = null }
+  if (ws) { ws.close(); ws = null }
+}
+
 onShow(() => {
   applyTabHint()
   if (userStore.isLogin) fetchPage(true)
+  openWs()
 })
+onHide(closeWs)
+onUnload(closeWs)
 
 onPullDownRefresh(async () => {
   await fetchPage(true)

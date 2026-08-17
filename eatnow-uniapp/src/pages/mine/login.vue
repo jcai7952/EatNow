@@ -50,8 +50,10 @@ import { ref } from 'vue'
 import { onUnload } from '@dcloudio/uni-app'
 import { sendSmsCode, loginByPhone, wxLogin } from '@/api/auth'
 import { useUserStore } from '@/store/user'
+import { useCartStore } from '@/store/cart'
 
 const userStore = useUserStore()
+const cart = useCartStore()
 const phone = ref('')
 const code = ref('')
 const countdown = ref(0)
@@ -88,6 +90,8 @@ async function sendCode() {
 
 function afterLogin(res) {
   userStore.setLogin(res.token, res.userInfo)
+  // 登录后把本地购物车合并上传到服务端（当前门店），失败静默
+  cart.pushLocalToServer()
   uni.showToast({ title: '登录成功', icon: 'success' })
   setTimeout(() => {
     const pages = getCurrentPages()

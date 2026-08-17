@@ -18,6 +18,8 @@ import java.util.List;
 @TableName("setmeal")
 public class Setmeal extends BaseEntity {
 
+    private Long shopId;
+
     @NotNull(message = "请选择分类")
     private Long categoryId;
 

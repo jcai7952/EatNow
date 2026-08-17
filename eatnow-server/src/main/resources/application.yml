@@ -71,11 +71,37 @@ app:
     mock: true
     appid: ""
     secret: ""
-  # true：不发真实短信，万能验证码 123456
-  sms-mock: true
   order:
     # 未支付订单超时自动取消（分钟）
     pay-timeout-minutes: 15
+  # 支付：mock（模拟，同步成功）| wechat（微信支付 V3 JSAPI，需公网回调地址）
+  pay:
+    provider: mock
+    wechat:
+      appid: ""
+      mch-id: ""
+      api-v3-key: ""
+      private-key-path: ""      # 商户私钥 apiclient_key.pem 路径
+      private-cert-path: ""     # 商户证书 apiclient_cert.pem 路径
+      notify-url: ""            # 如 https://your-domain/api/pay/wechat/notify
+  # 短信：mock（固定验证码 123456）| aliyun（随机 6 位，需 dysmsapi 配置）
+  sms:
+    provider: mock
+    aliyun:
+      access-key-id: ""
+      access-key-secret: ""
+      sign-name: ""
+      template-code: ""
+      endpoint: dysmsapi.aliyuncs.com
+  # 云打印：log（仅记录日志）| feieyun（飞鹅云，门店需配置 printer_sn）
+  printer:
+    provider: log
+    # 支付成功后自动打印小票
+    auto-print: true
+    feieyun:
+      user: ""
+      ukey: ""
+      url: https://api.feieyun.cn/Api/Open/
 
 logging:
   level:

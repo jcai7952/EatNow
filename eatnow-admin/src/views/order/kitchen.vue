@@ -8,6 +8,9 @@
       </div>
       <div class="spacer" />
       <span class="last-refresh" v-if="lastRefresh">最近刷新 {{ lastRefresh }}</span>
+      <el-tag :type="wsConnected ? 'success' : 'info'" size="small" effect="plain">
+        {{ wsConnected ? '实时推送已连接' : '实时推送未连接' }}
+      </el-tag>
       <el-switch v-model="autoRefresh" active-text="自动刷新(5s)" />
       <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
     </div>
@@ -108,8 +111,14 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh, Bell, Bowl, Timer } from '@element-plus/icons-vue'
 import { orderApi } from '@/api/order'
-import { ORDER_TYPE_MAP, waitMinutes } from '@/utils/format'
+import { useShopStore } from '@/stores/shop'
+import { useAppStore } from '@/stores/app'
+import { bus, type OrderWsMessage } from '@/utils/bus'
+import { ORDER_TYPE_MAP, waitMinutes, readyActionLabel } from '@/utils/format'
 import type { OrderVO } from '@/types'
+
+const shopStore = useShopStore()
+const appStore = useAppStore()
 
 const loading = ref(false)
 const orders = ref<OrderVO[]>([])
@@ -138,9 +147,7 @@ async function load() {
 }
 
 function readyLabel(o: OrderVO): string {
-  if (o.orderType === 1) return '上菜'
-  if (o.orderType === 2) return '开始配送'
-  return '出餐'
+  return readyActionLabel(o.orderType)
 }
 
 async function accept(o: OrderVO) {
@@ -174,6 +181,20 @@ async function ready(o: OrderVO) {
   load()
 }
 
+/* ---------- WebSocket 推送刷新（Navbar 收到消息后经 bus 广播） ---------- */
+const wsConnected = computed(() => appStore.wsConnected)
+let wsReloadTimer: number | null = null
+const offBus: Array<() => void> = []
+
+function onOrderEvent(msg: OrderWsMessage) {
+  if (msg.shopId && shopStore.currentShopId && String(msg.shopId) !== String(shopStore.currentShopId)) return
+  if (wsReloadTimer) return
+  wsReloadTimer = window.setTimeout(() => {
+    wsReloadTimer = null
+    if (!loading.value) load()
+  }, 500)
+}
+
 /* ---------- 定时器 ---------- */
 let refreshTimer: number | null = null
 let tickTimer: number | null = null
@@ -198,11 +219,16 @@ onMounted(() => {
   load()
   if (autoRefresh.value) startAuto()
   tickTimer = window.setInterval(() => tick.value++, 30000)
+  offBus.push(bus.on('order:new', onOrderEvent))
+  offBus.push(bus.on('order:status', onOrderEvent))
 })
 
 onUnmounted(() => {
   stopAuto()
   if (tickTimer) clearInterval(tickTimer)
+  if (wsReloadTimer) clearTimeout(wsReloadTimer)
+  offBus.forEach((off) => off())
+  offBus.length = 0
 })
 </script>
 

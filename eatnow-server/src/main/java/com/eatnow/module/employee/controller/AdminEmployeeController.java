@@ -12,7 +12,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-/** 员工管理（ADMIN 角色，路由鉴权见 SaTokenConfig） */
+/** 员工管理（SUPER / ADMIN 角色，路由鉴权见 SaTokenConfig） */
 @Tag(name = "管理端-员工")
 @RestController
 @RequestMapping("/api/admin/employee")
@@ -21,10 +21,12 @@ public class AdminEmployeeController {
 
     private final EmployeeService employeeService;
 
-    @Operation(summary = "员工分页")
+    @Operation(summary = "员工分页（SUPER 可选 shopId 过滤；ADMIN 仅本店）")
     @GetMapping("/page")
-    public Result<PageResult<AdminUser>> page(PageQuery query, @RequestParam(required = false) String keyword) {
-        return Result.ok(employeeService.page(query, keyword));
+    public Result<PageResult<AdminUser>> page(PageQuery query,
+                                              @RequestParam(required = false) String keyword,
+                                              @RequestParam(required = false) Long shopId) {
+        return Result.ok(employeeService.page(query, keyword, shopId));
     }
 
     @Operation(summary = "新增员工（密码留空默认 123456）")

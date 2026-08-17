@@ -13,7 +13,7 @@ public class Knife4jConfig {
     public OpenAPI openAPI() {
         return new OpenAPI().info(new Info()
                 .title("EatNow 餐饮点餐系统 API")
-                .description("认证、门店、桌台、菜单（分类/菜品/套餐）、订单、顾客/地址、员工、统计、上传")
-                .version("1.0.0"));
+                .description("v2：多门店、认证（管理员/顾客/骑手）、门店与系统设置、桌台、菜单、购物车、订单、优惠券与积分、评价、骑手配送、打印、统计、上传、支付回调、WebSocket 推送(/ws/admin, /ws/app)")
+                .version("2.0.0"));
     }
 }

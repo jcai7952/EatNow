@@ -10,10 +10,12 @@
           </div>
           <div class="tags">
             <el-tag :color="typeColor" effect="dark" style="border: none">{{ order.orderTypeLabel }}</el-tag>
-            <OrderStatusTag :status="order.status" :order-type="order.orderType" />
+            <OrderStatusTag :status="order.status" :order-type="order.orderType" :delivery-status="order.deliveryStatus" />
             <el-tag :type="order.payStatus === 1 ? 'success' : order.payStatus === 2 ? 'info' : 'warning'">
               {{ PAY_STATUS_MAP[order.payStatus] }}
             </el-tag>
+            <el-tag v-if="order.shopName" type="warning" effect="plain">{{ order.shopName }}</el-tag>
+            <el-tag v-if="order.reviewed" type="success" effect="plain">已评价</el-tag>
           </div>
         </div>
         <div class="big-code">
@@ -53,6 +55,26 @@
         </el-descriptions-item>
       </el-descriptions>
 
+      <!-- 配送 / 骑手（外卖单） -->
+      <template v-if="order.orderType === 2">
+        <div class="section-title">配送信息</div>
+        <el-descriptions :column="2" border size="small" class="section">
+          <el-descriptions-item label="配送状态">
+            <el-tag :type="deliveryTag.type" size="small" effect="plain">{{ deliveryTag.label }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="骑手">
+            <template v-if="order.riderName">
+              {{ order.riderName }}
+              <span v-if="order.riderPhone" class="sub">（{{ order.riderPhone }}）</span>
+            </template>
+            <span v-else class="sub">未派单</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="派单时间">{{ order.assignTime || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="取餐时间">{{ order.pickupTime || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="送达时间" :span="2">{{ order.deliverTime || '-' }}</el-descriptions-item>
+        </el-descriptions>
+      </template>
+
       <!-- 商品明细 -->
       <div class="section-title">商品明细</div>
       <el-table :data="order.details" size="small" border class="section">
@@ -87,13 +109,20 @@
         <div class="fee-row"><span>商品金额</span><span>{{ money(order.amount) }}</span></div>
         <div class="fee-row"><span>打包费</span><span>{{ money(order.packingFee) }}</span></div>
         <div class="fee-row"><span>配送费</span><span>{{ money(order.deliveryFee) }}</span></div>
+        <div v-if="Number(order.couponAmount) > 0" class="fee-row discount">
+          <span>优惠券</span><span>-{{ money(order.couponAmount) }}</span>
+        </div>
+        <div v-if="Number(order.pointsAmount) > 0" class="fee-row discount">
+          <span>积分抵扣<span v-if="order.pointsUsed" class="sub">（{{ order.pointsUsed }} 分）</span></span>
+          <span>-{{ money(order.pointsAmount) }}</span>
+        </div>
         <div class="fee-row total"><span>实付金额</span><span>{{ money(order.totalAmount) }}</span></div>
       </div>
 
       <!-- 时间线 -->
       <div class="section-title">订单进度</div>
       <el-timeline class="section">
-        <el-timeline-item v-for="t in timeline" :key="t.label" :timestamp="t.time" :type="t.type" placement="top">
+        <el-timeline-item v-for="t in timeline" :key="t.label + t.time" :timestamp="t.time" :type="t.type" placement="top">
           {{ t.label }}
         </el-timeline-item>
       </el-timeline>
@@ -129,10 +158,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { OrderVO } from '@/types'
-import { money, ORDER_TYPE_MAP, PAY_STATUS_MAP } from '@/utils/format'
+import { money, ORDER_TYPE_MAP, PAY_STATUS_MAP, DELIVERY_STATUS_MAP, readyActionLabel } from '@/utils/format'
 import OrderStatusTag from './OrderStatusTag.vue'
 
-export type OrderActionName = 'accept' | 'reject' | 'ready' | 'complete' | 'cancel'
+export type OrderActionName = 'accept' | 'reject' | 'ready' | 'complete' | 'cancel' | 'assign' | 'print'
 
 const props = defineProps<{
   modelValue: boolean
@@ -151,6 +180,11 @@ const visible = computed({
 })
 
 const typeColor = computed(() => ORDER_TYPE_MAP[props.order?.orderType ?? 0]?.color ?? '#909399')
+
+const deliveryTag = computed(() => {
+  const ds = Number(props.order?.deliveryStatus ?? 0)
+  return DELIVERY_STATUS_MAP[ds] ?? { label: '待派单', type: 'warning' as const }
+})
 
 const tablewareText = computed(() => {
   const n = props.order?.tablewareNumber
@@ -183,8 +217,13 @@ const timeline = computed<TimelineItem[]>(() => {
   if (o.payTime) items.push({ label: '支付成功', time: o.payTime, type: 'primary' })
   if (o.acceptTime) items.push({ label: '商家接单', time: o.acceptTime, type: 'primary' })
   if (o.readyTime) {
-    const label = o.orderType === 1 ? '已上菜' : o.orderType === 2 ? '开始配送' : '出餐完成'
+    const label = o.orderType === 1 ? '已上菜' : o.orderType === 2 ? '出餐完成，等待骑手取餐' : '出餐完成'
     items.push({ label, time: o.readyTime, type: 'success' })
+  }
+  if (o.orderType === 2) {
+    if (o.assignTime) items.push({ label: `骑手接单${o.riderName ? `（${o.riderName}）` : ''}`, time: o.assignTime, type: 'primary' })
+    if (o.pickupTime) items.push({ label: '骑手已取餐，配送中', time: o.pickupTime, type: 'primary' })
+    if (o.deliverTime) items.push({ label: '已送达', time: o.deliverTime, type: 'success' })
   }
   if (o.completeTime) items.push({ label: '订单完成', time: o.completeTime, type: 'success' })
   if (o.cancelTime) items.push({ label: '订单取消', time: o.cancelTime, type: 'danger' })
@@ -208,14 +247,20 @@ const actions = computed<ActionBtn[]>(() => {
     list.push({ name: 'reject', label: '拒单', type: 'danger', plain: true })
   }
   if (s === 3) {
-    const label = o.orderType === 1 ? '上菜' : o.orderType === 2 ? '开始配送' : '出餐'
-    list.push({ name: 'ready', label, type: 'success' })
+    list.push({ name: 'ready', label: readyActionLabel(o.orderType), type: 'success' })
+  }
+  // 外卖单派单 / 改派：接单后到送达前，且骑手尚未取餐
+  if (o.orderType === 2 && (s === 3 || s === 4) && Number(o.deliveryStatus ?? 0) <= 1) {
+    list.push({ name: 'assign', label: Number(o.deliveryStatus ?? 0) === 1 ? '改派骑手' : '派单', type: 'warning', plain: true })
   }
   if (s === 3 || s === 4) {
     list.push({ name: 'complete', label: '完成订单', type: 'primary', plain: s === 3 })
   }
   if (s >= 1 && s <= 4) {
     list.push({ name: 'cancel', label: '取消订单', type: 'danger', plain: true })
+  }
+  if (s >= 2) {
+    list.push({ name: 'print', label: '重打小票', type: 'info', plain: true })
   }
   return list
 })
@@ -296,6 +341,11 @@ const actions = computed<ActionBtn[]>(() => {
     color: #f56c6c;
   }
 
+  .sub {
+    font-size: 12px;
+    color: #909399;
+  }
+
   .fee-summary {
     display: flex;
     flex-direction: column;
@@ -306,8 +356,12 @@ const actions = computed<ActionBtn[]>(() => {
     .fee-row {
       display: flex;
       justify-content: space-between;
-      width: 220px;
+      width: 240px;
       color: #606266;
+
+      &.discount span:last-child {
+        color: #67c23a;
+      }
 
       &.total {
         margin-top: 4px;
@@ -330,5 +384,6 @@ const actions = computed<ActionBtn[]>(() => {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  flex-wrap: wrap;
 }
 </style>

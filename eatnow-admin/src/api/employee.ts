@@ -1,5 +1,5 @@
 import { request, type PageResult } from '@/utils/request'
-import type { AdminUser } from '@/types'
+import type { AdminRole, AdminUser } from '@/types'
 
 export interface EmployeeQuery {
   pageNum: number
@@ -14,7 +14,9 @@ export interface EmployeeForm {
   name: string
   phone?: string
   avatar?: string
-  role: 'ADMIN' | 'STAFF'
+  role: AdminRole
+  /** 所属门店（SUPER 可选；ADMIN 后端强制为本店；角色 SUPER 时为 null） */
+  shopId?: string | null
   status: number
 }
 

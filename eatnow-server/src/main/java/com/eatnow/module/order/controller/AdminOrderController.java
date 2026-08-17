@@ -8,7 +8,9 @@ import com.eatnow.module.order.vo.OrderStatsVO;
 import com.eatnow.module.order.vo.OrderVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,6 +24,7 @@ public class AdminOrderController {
     private final OrderService orderService;
 
     public record ReasonReq(String reason) {}
+    public record AssignReq(@NotNull(message = "riderId 不能为空") Long riderId) {}
 
     @Operation(summary = "订单分页")
     @GetMapping("/page")
@@ -79,6 +82,20 @@ public class AdminOrderController {
     @PostMapping("/{id}/cancel")
     public Result<Void> cancel(@PathVariable Long id, @RequestBody(required = false) ReasonReq req) {
         orderService.cancelByAdmin(id, req == null ? null : req.reason());
+        return Result.ok();
+    }
+
+    @Operation(summary = "外卖派单 {riderId}（delivery_status 0/1 → 1）")
+    @PostMapping("/{id}/assign")
+    public Result<Void> assign(@PathVariable Long id, @Validated @RequestBody AssignReq req) {
+        orderService.assign(id, req.riderId());
+        return Result.ok();
+    }
+
+    @Operation(summary = "重打小票（异步，结果见打印记录）")
+    @PostMapping("/{id}/print")
+    public Result<Void> print(@PathVariable Long id) {
+        orderService.reprint(id);
         return Result.ok();
     }
 }

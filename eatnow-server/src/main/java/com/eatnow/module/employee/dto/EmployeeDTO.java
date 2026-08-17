@@ -22,8 +22,11 @@ public class EmployeeDTO {
     private String phone;
     private String avatar;
 
-    @Pattern(regexp = "ADMIN|STAFF", message = "角色只能是 ADMIN 或 STAFF")
+    @Pattern(regexp = "SUPER|ADMIN|STAFF", message = "角色只能是 SUPER、ADMIN 或 STAFF")
     private String role = "STAFF";
+
+    /** 所属门店：SUPER 可选（不传取当前门店上下文）；ADMIN 强制为本店；角色 SUPER 时为 null */
+    private Long shopId;
 
     private Integer status = 1;
 }

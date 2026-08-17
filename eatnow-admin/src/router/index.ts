@@ -3,7 +3,8 @@ import Layout from '@/layout/index.vue'
 
 /**
  * 静态路由 + meta 角色控制。
- * meta.roles 缺省表示 ADMIN/STAFF 都可见；指定则仅对应角色可见。
+ * 角色：SUPER(总部) / ADMIN(门店管理员) / STAFF(门店员工)。
+ * meta.roles 缺省表示所有角色可见；指定则仅对应角色可见。
  */
 export const constantRoutes: RouteRecordRaw[] = [
   { path: '/login', component: () => import('@/views/login/index.vue'), meta: { hidden: true } },
@@ -77,6 +78,42 @@ export const asyncRoutes: RouteRecordRaw[] = [
     ]
   },
   {
+    path: '/marketing',
+    component: Layout,
+    redirect: '/marketing/coupon',
+    children: [
+      {
+        path: 'coupon',
+        component: () => import('@/views/marketing/coupon.vue'),
+        meta: { title: '优惠券', icon: 'Ticket', roles: ['SUPER', 'ADMIN'] }
+      }
+    ]
+  },
+  {
+    path: '/review',
+    component: Layout,
+    redirect: '/review/index',
+    children: [
+      {
+        path: 'index',
+        component: () => import('@/views/review/index.vue'),
+        meta: { title: '评价管理', icon: 'ChatLineSquare' }
+      }
+    ]
+  },
+  {
+    path: '/rider',
+    component: Layout,
+    redirect: '/rider/index',
+    children: [
+      {
+        path: 'index',
+        component: () => import('@/views/rider/index.vue'),
+        meta: { title: '骑手管理', icon: 'Bicycle', roles: ['SUPER', 'ADMIN'] }
+      }
+    ]
+  },
+  {
     path: '/customer',
     component: Layout,
     redirect: '/customer/index',
@@ -96,7 +133,7 @@ export const asyncRoutes: RouteRecordRaw[] = [
       {
         path: 'index',
         component: () => import('@/views/employee/index.vue'),
-        meta: { title: '员工管理', icon: 'UserFilled', roles: ['ADMIN'] }
+        meta: { title: '员工管理', icon: 'UserFilled', roles: ['SUPER', 'ADMIN'] }
       }
     ]
   },
@@ -113,6 +150,18 @@ export const asyncRoutes: RouteRecordRaw[] = [
     ]
   },
   {
+    path: '/print',
+    component: Layout,
+    redirect: '/print/index',
+    children: [
+      {
+        path: 'index',
+        component: () => import('@/views/print/index.vue'),
+        meta: { title: '打印记录', icon: 'Printer' }
+      }
+    ]
+  },
+  {
     path: '/shop',
     component: Layout,
     redirect: '/shop/index',
@@ -121,6 +170,30 @@ export const asyncRoutes: RouteRecordRaw[] = [
         path: 'index',
         component: () => import('@/views/shop/index.vue'),
         meta: { title: '门店设置', icon: 'Shop' }
+      }
+    ]
+  },
+  {
+    path: '/shops',
+    component: Layout,
+    redirect: '/shops/index',
+    children: [
+      {
+        path: 'index',
+        component: () => import('@/views/shops/index.vue'),
+        meta: { title: '门店管理', icon: 'OfficeBuilding', roles: ['SUPER'] }
+      }
+    ]
+  },
+  {
+    path: '/setting',
+    component: Layout,
+    redirect: '/setting/index',
+    children: [
+      {
+        path: 'index',
+        component: () => import('@/views/setting/index.vue'),
+        meta: { title: '系统设置', icon: 'Setting', roles: ['SUPER'] }
       }
     ]
   }

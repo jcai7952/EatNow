@@ -28,7 +28,9 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://localhost:8080', changeOrigin: true },
       '/upload': { target: 'http://localhost:8080', changeOrigin: true },
-      '/seed': { target: 'http://localhost:8080', changeOrigin: true }
+      '/seed': { target: 'http://localhost:8080', changeOrigin: true },
+      // WebSocket 推送（/ws/admin?token=）
+      '/ws': { target: 'ws://localhost:8080', ws: true, changeOrigin: true }
     }
   }
 })

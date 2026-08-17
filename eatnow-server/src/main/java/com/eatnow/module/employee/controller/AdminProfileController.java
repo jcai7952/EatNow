@@ -24,10 +24,10 @@ public class AdminProfileController {
     public record ChangePasswordReq(@NotBlank(message = "原密码不能为空") String oldPassword,
                                     @NotBlank(message = "新密码不能为空") @Size(min = 6, max = 30, message = "新密码长度 6-30") String newPassword) {}
 
-    @Operation(summary = "当前管理员信息")
+    @Operation(summary = "当前管理员信息（含 role / shopId / shopName）")
     @GetMapping
     public Result<AdminUser> profile() {
-        return Result.ok(employeeService.requireById(LoginHelper.adminId()));
+        return Result.ok(employeeService.profile(LoginHelper.adminId()));
     }
 
     @Operation(summary = "修改密码")

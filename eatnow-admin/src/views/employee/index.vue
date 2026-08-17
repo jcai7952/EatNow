@@ -15,6 +15,7 @@
     <el-card shadow="never" class="table-card">
       <div class="toolbar">
         <el-button type="primary" :icon="Plus" @click="openDialog()">新增员工</el-button>
+        <span v-if="!userStore.isSuper" class="tip">仅显示本店员工，新增员工自动归属本店</span>
       </div>
       <el-table :data="list" v-loading="loading" border stripe>
         <el-table-column prop="username" label="用户名" width="140" />
@@ -22,12 +23,15 @@
         <el-table-column label="手机号" width="140">
           <template #default="{ row }">{{ row.phone || '-' }}</template>
         </el-table-column>
-        <el-table-column label="角色" width="100" align="center">
+        <el-table-column label="角色" width="120" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.role === 'ADMIN' ? 'danger' : 'info'" effect="plain">
-              {{ row.role === 'ADMIN' ? '管理员' : '员工' }}
+            <el-tag :type="ROLE_META[row.role]?.type || 'info'" effect="plain">
+              {{ ROLE_META[row.role]?.label || row.role }}
             </el-tag>
           </template>
+        </el-table-column>
+        <el-table-column label="门店" min-width="150" show-overflow-tooltip>
+          <template #default="{ row }">{{ shopLabel(row) }}</template>
         </el-table-column>
         <el-table-column label="状态" width="100" align="center">
           <template #default="{ row }">
@@ -68,10 +72,22 @@
           <el-input v-model="form.phone" maxlength="20" />
         </el-form-item>
         <el-form-item label="角色" prop="role">
-          <el-radio-group v-model="form.role">
+          <el-radio-group v-model="form.role" @change="onRoleChange">
             <el-radio value="STAFF">员工</el-radio>
-            <el-radio value="ADMIN">管理员</el-radio>
+            <el-radio value="ADMIN">门店管理员</el-radio>
+            <el-radio v-if="userStore.isSuper" value="SUPER">总部管理员</el-radio>
           </el-radio-group>
+        </el-form-item>
+        <!-- 门店：SUPER 可选（角色 SUPER 时归属总部）；ADMIN 固定本店 -->
+        <el-form-item v-if="userStore.isSuper" label="所属门店" prop="shopId">
+          <el-select
+            v-model="form.shopId"
+            :disabled="form.role === 'SUPER'"
+            :placeholder="form.role === 'SUPER' ? '总部（不归属门店）' : '请选择门店'"
+            style="width: 100%"
+          >
+            <el-option v-for="s in shopStore.shops" :key="s.id" :label="s.name" :value="String(s.id)" />
+          </el-select>
         </el-form-item>
         <el-form-item label="密码">
           <el-input
@@ -101,11 +117,19 @@ import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import Pagination from '@/components/Pagination.vue'
 import { employeeApi, type EmployeeForm, type EmployeeQuery } from '@/api/employee'
 import { useUserStore } from '@/stores/user'
-import type { AdminUser } from '@/types'
+import { useShopStore } from '@/stores/shop'
+import type { AdminUser, AdminRole } from '@/types'
 
 type Row = AdminUser & { _loading?: boolean }
 
+const ROLE_META: Record<string, { label: string; type: 'danger' | 'warning' | 'info' }> = {
+  SUPER: { label: '总部管理员', type: 'danger' },
+  ADMIN: { label: '门店管理员', type: 'warning' },
+  STAFF: { label: '员工', type: 'info' }
+}
+
 const userStore = useUserStore()
+const shopStore = useShopStore()
 
 const loading = ref(false)
 const saving = ref(false)
@@ -113,6 +137,11 @@ const list = ref<Row[]>([])
 const total = ref(0)
 
 const query = reactive<EmployeeQuery>({ pageNum: 1, pageSize: 10, keyword: '' })
+
+function shopLabel(row: AdminUser): string {
+  if (row.role === 'SUPER' || !row.shopId) return '总部'
+  return row.shopName || shopStore.nameOf(row.shopId) || `门店 ${row.shopId}`
+}
 
 async function load() {
   loading.value = true
@@ -150,12 +179,20 @@ async function toggleStatus(row: Row, v: number) {
 
 const dialogVisible = ref(false)
 const formRef = ref<FormInstance>()
+
+/** 默认门店：SUPER 取当前切换门店；ADMIN 固定本店 */
+function defaultShopId(): string {
+  if (userStore.isSuper) return shopStore.currentShopId || (shopStore.shops[0] ? String(shopStore.shops[0].id) : '')
+  return userStore.shopId
+}
+
 const defaultForm = (): EmployeeForm => ({
   username: '',
   password: '',
   name: '',
   phone: '',
   role: 'STAFF',
+  shopId: defaultShopId(),
   status: 1
 })
 const form = ref<EmployeeForm>(defaultForm())
@@ -166,7 +203,24 @@ const rules: FormRules = {
     { pattern: /^[a-zA-Z0-9_]{3,30}$/, message: '3-30 位字母、数字或下划线', trigger: 'blur' }
   ],
   name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
-  role: [{ required: true, message: '请选择角色', trigger: 'change' }]
+  role: [{ required: true, message: '请选择角色', trigger: 'change' }],
+  shopId: [
+    {
+      validator: (_r, v, cb) => {
+        if (form.value.role !== 'SUPER' && !v) return cb(new Error('请选择所属门店'))
+        cb()
+      },
+      trigger: 'change'
+    }
+  ]
+}
+
+function onRoleChange(v: string | number | boolean | undefined) {
+  if (v === 'SUPER') {
+    form.value.shopId = null
+  } else if (!form.value.shopId) {
+    form.value.shopId = defaultShopId()
+  }
 }
 
 function openDialog(row?: AdminUser) {
@@ -178,7 +232,8 @@ function openDialog(row?: AdminUser) {
         name: row.name,
         phone: row.phone || '',
         avatar: row.avatar,
-        role: row.role,
+        role: row.role as AdminRole,
+        shopId: row.role === 'SUPER' ? null : row.shopId ? String(row.shopId) : defaultShopId(),
         status: row.status
       }
     : defaultForm()
@@ -192,6 +247,12 @@ async function save() {
     const body: EmployeeForm = { ...form.value }
     if (!body.password) delete body.password
     if (!body.phone) body.phone = undefined
+    if (body.role === 'SUPER') {
+      body.shopId = null
+    } else if (!userStore.isSuper) {
+      // 门店管理员：后端强制为本店，这里同步传本店 id
+      body.shopId = userStore.shopId || undefined
+    }
     if (body.id) {
       await employeeApi.update(body.id, body)
     } else {
@@ -218,5 +279,15 @@ async function handleDelete(row: AdminUser) {
   load()
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  if (!shopStore.loaded) shopStore.load().catch(() => undefined)
+})
 </script>
+
+<style scoped lang="scss">
+.tip {
+  font-size: 12px;
+  color: #909399;
+}
+</style>

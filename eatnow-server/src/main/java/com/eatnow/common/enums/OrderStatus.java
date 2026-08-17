@@ -4,7 +4,7 @@ import lombok.Getter;
 
 /**
  * 订单状态：
- * 1 待支付 → 2 待接单(已支付) → 3 制作中(已接单) → 4 已出餐(堂食已上菜/自取待取餐/外卖配送中) → 5 已完成
+ * 1 待支付 → 2 待接单(已支付) → 3 制作中(已接单) → 4 已出餐(堂食已上菜/自取待取餐/外卖待骑手取餐→配送中) → 5 已完成
  * 任意非终态 → 6 已取消（已支付则同时退款）
  */
 @Getter
@@ -37,10 +37,17 @@ public enum OrderStatus {
 
     /** 状态 4 按订单类型展示不同文案 */
     public static String labelOf(Integer status, Integer orderType) {
+        return labelOf(status, orderType, null);
+    }
+
+    /** 状态 4 按订单类型展示不同文案；外卖单再按配送状态区分（2 配送中 / 否则 待骑手取餐） */
+    public static String labelOf(Integer status, Integer orderType, Integer deliveryStatus) {
         if (status != null && status == READY.code) {
             OrderType t = OrderType.of(orderType);
             if (t == OrderType.DINE_IN) return "已上菜";
-            if (t == OrderType.DELIVERY) return "配送中";
+            if (t == OrderType.DELIVERY) {
+                return DeliveryStatus.DELIVERING == (deliveryStatus == null ? -1 : deliveryStatus) ? "配送中" : "待骑手取餐";
+            }
             if (t == OrderType.PICKUP) return "待取餐";
         }
         return labelOf(status);

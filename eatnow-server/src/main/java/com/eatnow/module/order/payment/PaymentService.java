@@ -2,18 +2,24 @@ package com.eatnow.module.order.payment;
 
 import com.eatnow.module.order.entity.Orders;
 
+import java.util.Map;
+
 /**
- * 支付适配层。当前实现为 MockPaymentService（模拟支付）；
- * 接入微信支付时新增 WxPaymentService（JSAPI 下单 / 回调 / 退款）并替换 Bean 即可，订单主流程无需改动。
+ * 支付适配层：MockPaymentService（模拟，同步成功）/ WechatPaymentService（微信支付 V3 JSAPI），
+ * 由 app.pay.provider 选择；订单主流程不感知具体渠道。
  */
 public interface PaymentService {
 
-    /** 发起支付，返回支付流水号；同步返回视为支付成功（模拟支付） */
-    PayResult pay(Orders order, String payMethod);
+    /** mock / wechat */
+    String provider();
 
-    /** 退款（取消已支付订单时调用） */
-    void refund(Orders order, String reason);
+    /**
+     * 预下单。
+     * mock：返回 {paid:true, payNo}，订单流程直接置为已支付；
+     * wechat：返回小程序拉起支付所需参数 {provider, timeStamp, nonceStr, package, signType, paySign}，等待回调。
+     */
+    Map<String, Object> prepay(Orders order, String openid);
 
-    /** 支付方式标识：mock / wechat */
-    String method();
+    /** 退款（取消已支付订单时调用）；成功返回 paid=true 与退款单号 */
+    PayResult refund(Orders order);
 }

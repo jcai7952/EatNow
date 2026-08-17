@@ -58,7 +58,7 @@ public class AdminTableController {
     @Operation(summary = "当前账单：该桌今日堂食订单")
     @GetMapping("/{id}/orders")
     public Result<List<OrderVO>> orders(@PathVariable Long id) {
-        tableService.requireById(id);
+        tableService.requireInShop(id);
         return Result.ok(orderService.listByTable(id));
     }
 

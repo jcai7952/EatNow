@@ -2,11 +2,14 @@ package com.eatnow.module.menu.service;
 
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.eatnow.common.BusinessException;
+import com.eatnow.common.LoginHelper;
 import com.eatnow.common.PageQuery;
 import com.eatnow.common.PageResult;
+import com.eatnow.common.ShopContext;
 import com.eatnow.module.menu.entity.Category;
 import com.eatnow.module.menu.entity.Dish;
 import com.eatnow.module.menu.entity.SetmealDish;
@@ -20,9 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/** 菜品（按 ShopContext 当前门店） */
 @Service
 @RequiredArgsConstructor
 public class DishService extends ServiceImpl<DishMapper, Dish> {
@@ -32,6 +37,7 @@ public class DishService extends ServiceImpl<DishMapper, Dish> {
 
     public PageResult<Dish> page(PageQuery query, String name, Long categoryId, Integer status) {
         LambdaQueryWrapper<Dish> wrapper = new LambdaQueryWrapper<Dish>()
+                .eq(Dish::getShopId, ShopContext.get())
                 .like(StrUtil.isNotBlank(name), Dish::getName, name)
                 .eq(categoryId != null, Dish::getCategoryId, categoryId)
                 .eq(status != null, Dish::getStatus, status)
@@ -43,6 +49,7 @@ public class DishService extends ServiceImpl<DishMapper, Dish> {
 
     public List<Dish> listByCategory(Long categoryId, Integer status) {
         List<Dish> list = lambdaQuery()
+                .eq(Dish::getShopId, ShopContext.get())
                 .eq(categoryId != null, Dish::getCategoryId, categoryId)
                 .eq(status != null, Dish::getStatus, status)
                 .orderByAsc(Dish::getCategoryId).orderByAsc(Dish::getSort)
@@ -52,23 +59,34 @@ public class DishService extends ServiceImpl<DishMapper, Dish> {
     }
 
     public Dish requireById(Long id) {
-        Dish dish = getById(id);
+        Dish dish = id == null ? null : getById(id);
         if (dish == null) {
             throw new BusinessException("菜品不存在");
         }
         return dish;
     }
 
-    public Dish detail(Long id) {
+    /** 取菜品并校验属于当前门店（SUPER 不受限） */
+    public Dish requireInShop(Long id) {
         Dish dish = requireById(id);
+        if (!LoginHelper.isSuper() && !Objects.equals(dish.getShopId(), ShopContext.get())) {
+            throw new BusinessException("菜品不存在");
+        }
+        return dish;
+    }
+
+    public Dish detail(Long id) {
+        Dish dish = requireInShop(id);
         fillCategoryName(List.of(dish));
         return dish;
     }
 
     public Dish create(Dish dto) {
-        checkName(dto.getName(), null);
-        checkCategory(dto.getCategoryId());
+        Long shopId = ShopContext.get();
+        checkName(shopId, dto.getName(), null);
+        checkCategory(shopId, dto.getCategoryId());
         Dish dish = new Dish();
+        dish.setShopId(shopId);
         copy(dto, dish);
         dish.setSales(0);
         if (dish.getStatus() == null) dish.setStatus(1);
@@ -78,26 +96,26 @@ public class DishService extends ServiceImpl<DishMapper, Dish> {
 
     @Transactional
     public void update(Long id, Dish dto) {
-        Dish dish = requireById(id);
-        checkName(dto.getName(), id);
-        checkCategory(dto.getCategoryId());
+        Dish dish = requireInShop(id);
+        checkName(dish.getShopId(), dto.getName(), id);
+        checkCategory(dish.getShopId(), dto.getCategoryId());
         copy(dto, dish);
         updateById(dish);
         // 同步套餐里的名称/价格快照
-        setmealDishMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<SetmealDish>()
+        setmealDishMapper.update(null, new LambdaUpdateWrapper<SetmealDish>()
                 .eq(SetmealDish::getDishId, id)
                 .set(SetmealDish::getName, dish.getName())
                 .set(SetmealDish::getPrice, dish.getPrice()));
     }
 
     public void updateStatus(Long id, Integer status) {
-        Dish dish = requireById(id);
+        Dish dish = requireInShop(id);
         dish.setStatus(status);
         updateById(dish);
     }
 
     public void delete(Long id) {
-        Dish dish = requireById(id);
+        Dish dish = requireInShop(id);
         if (Integer.valueOf(1).equals(dish.getStatus())) {
             throw new BusinessException("起售中的菜品不能删除，请先停售");
         }
@@ -157,17 +175,17 @@ public class DishService extends ServiceImpl<DishMapper, Dish> {
                 : from.getFlavors().stream().filter(f -> f.getName() != null && !f.getName().isBlank()).collect(Collectors.toList()));
     }
 
-    private void checkName(String name, Long excludeId) {
+    private void checkName(Long shopId, String name, Long excludeId) {
         if (name == null || name.isBlank()) throw new BusinessException("菜品名称不能为空");
-        Dish exists = lambdaQuery().eq(Dish::getName, name.trim()).one();
+        Dish exists = lambdaQuery().eq(Dish::getShopId, shopId).eq(Dish::getName, name.trim()).one();
         if (exists != null && !exists.getId().equals(excludeId)) {
             throw new BusinessException("菜品名称已存在");
         }
     }
 
-    private void checkCategory(Long categoryId) {
+    private void checkCategory(Long shopId, Long categoryId) {
         Category c = categoryId == null ? null : categoryMapper.selectById(categoryId);
-        if (c == null) throw new BusinessException("分类不存在");
+        if (c == null || !Objects.equals(c.getShopId(), shopId)) throw new BusinessException("分类不存在");
         if (!Integer.valueOf(1).equals(c.getType())) throw new BusinessException("请选择菜品分类（非套餐分类）");
     }
 }
